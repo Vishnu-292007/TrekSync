@@ -15,4 +15,14 @@ const createGroupController = async(req,res,next)=>
     }
 }
 
-export {createGroupController};
+const getGroupDetailsController = (req, res, next) => {
+    const group = req.group;
+
+    return res.status(200).json({
+        success: true,
+        message: "Group details retrieved successfully",
+        data: group
+    });
+};
+
+export {createGroupController, getGroupDetailsController};
