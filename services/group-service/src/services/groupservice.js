@@ -1,34 +1,52 @@
-import monggose from "mongoose";
+import mongoose from "mongoose";
 import Group from "../models/groupmodel.js";
+import Invitation from "../models/invitationmodel.js";
+import JoinRequest from "../models/joinrequestmodel.js";
 
-const createGroup=async(groupData,userId)=>
-{
-    const {name,description,visibility,maxMembers}=groupData;
-    
-    if(!name || typeof name !== "string" || name.trim() === "")
-    {
+const createGroup = async (groupData, userId) => {
+
+    const { name, description, visibility, maxMembers } = groupData;
+
+    if (!name || typeof name !== "string" || name.trim() === "") {
         const error = new Error("Invalid group name");
         error.statusCode = 400;
         throw error;
     }
-    else if(description !== undefined && typeof description !== "string")
-    {
-        const error =new Error("Description must be String");
+
+    else if (name.trim().length > 100) {
+        const error = new Error("Group name cannot exceed 100 characters");
         error.statusCode = 400;
         throw error;
     }
-    else if(visibility !== undefined && !["public","private"].includes(visibility))
-    {
+
+    else if (description !== undefined && typeof description !== "string") {
+        const error = new Error("Description must be a string");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    else if (description !== undefined && description.trim().length > 1000) {
+        const error = new Error("Description cannot exceed 1000 characters");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    else if (visibility !== undefined &&
+        !["public", "private"].includes(visibility)) {
         const error = new Error("Invalid visibility option");
         error.statusCode = 400;
         throw error;
     }
-    else if(maxMembers !== undefined && (!Number.isInteger(maxMembers) || maxMembers <2 || maxMembers >100))
-    {
+
+    else if (maxMembers !== undefined &&
+        (!Number.isInteger(maxMembers) ||
+        maxMembers < 2 ||
+        maxMembers > 100)) {
         const error = new Error("Invalid maximum members value");
         error.statusCode = 400;
         throw error;
     }
+
     else if (!mongoose.isObjectIdOrHexString(userId)) {
         const error = new Error("Invalid user ID");
         error.statusCode = 401;
@@ -41,15 +59,535 @@ const createGroup=async(groupData,userId)=>
         visibility,
         maxMembers,
         createdBy: userId,
-        members:[
+        members: [
             {
-                userId:userId,
-                role:"owner"
+                userId: userId,
+                role: "owner"
             }
         ]
     });
-    
+
     return await group.save();
 };
 
-export {createGroup};
+const getMyGroups = async (userId) => {
+
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+        const error = new Error("Invalid user ID");
+        error.statusCode = 401;
+        throw error;
+    }
+
+    const groups = await Group.find({
+        "members.userId": userId
+    });
+
+    return groups;
+};
+
+const discoverPublicGroups = async () => {
+
+    const groups = await Group.find({
+        visibility: "public"
+    }).select("name description visibility maxMembers");
+
+    return groups;
+};
+
+const updateGroup = async (group, updateData, userId) => {
+
+    const { name, description, visibility, maxMembers } = updateData;
+
+    const updates = {};
+
+    if (name !== undefined) {
+
+        if (typeof name !== "string" || name.trim() === "") {
+            const error = new Error("Invalid group name");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        if (name.trim().length > 100) {
+            const error = new Error("Group name cannot exceed 100 characters");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        updates.name = name.trim();
+    }
+
+    if (description !== undefined) {
+
+        if (typeof description !== "string") {
+            const error = new Error("Invalid description");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        if (description.trim().length > 1000) {
+            const error = new Error("Description cannot exceed 1000 characters");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        updates.description = description.trim();
+    }
+
+    if (visibility !== undefined) {
+
+        if (!["public", "private"].includes(visibility)) {
+            const error = new Error("Invalid visibility option");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        updates.visibility = visibility;
+    }
+
+    if (maxMembers !== undefined) {
+
+        if (!Number.isInteger(maxMembers) ||
+            maxMembers < 2 ||
+            maxMembers > 100) {
+            const error = new Error("Invalid maximum members value");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        updates.maxMembers = maxMembers;
+    }
+
+    if (Object.keys(updates).length === 0) {
+        const error = new Error("No valid update fields provided");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const filter = {
+        _id: group._id,
+        members: {
+            $elemMatch: {
+                userId: userId,
+                role: { $in: ["owner", "admin"] }
+            }
+        }
+    };
+
+    if (maxMembers !== undefined) {
+        filter.$expr = {
+            $lte: [
+                { $size: "$members" },
+                maxMembers
+            ]
+        };
+    }
+
+    const updatedGroup = await Group.findOneAndUpdate(
+        filter,
+        {
+            $set: updates
+        },
+        {
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+
+    if (!updatedGroup) {
+        const error = new Error(
+            "Group update failed due to capacity, permission or concurrent changes"
+        );
+        error.statusCode = 409;
+        throw error;
+    }
+
+    return updatedGroup;
+};
+
+const deleteGroup = async (group, userId) => {
+
+    return await mongoose.connection.transaction(async (session) => {
+
+        const deletedGroup = await Group.findOneAndDelete(
+            {
+                _id: group._id,
+
+                members: {
+                    $elemMatch: {
+                        userId: userId,
+                        role: "owner"
+                    }
+                }
+            },
+            {
+                session
+            }
+        );
+
+        if (!deletedGroup) {
+            const error = new Error(
+                "Group not found or owner permission has changed"
+            );
+            error.statusCode = 409;
+            throw error;
+        }
+
+        await Invitation.deleteMany(
+            {
+                groupId: group._id
+            },
+            {
+                session
+            }
+        );
+
+        await JoinRequest.deleteMany(
+            {
+                groupId: group._id
+            },
+            {
+                session
+            }
+        );
+    });
+};
+
+const leaveGroup = async (group, userId) => {
+
+    const member = group.members.find(
+        member => member.userId.equals(userId)
+    );
+
+    if (!member) {
+        const error = new Error("You are not a member of this group");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    if (member.role === "owner") {
+        const error = new Error(
+            "Owner must transfer ownership before leaving the group"
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    const updatedGroup = await Group.findOneAndUpdate(
+        {
+            _id: group._id,
+            members: {
+                $elemMatch: {
+                    userId: userId,
+                    role: { $in: ["member", "admin"] }
+                }
+            }
+        },
+        {
+            $pull: {
+                members: { userId: userId }
+            }
+        },
+        {
+            returnDocument: "after"
+        }
+    );
+
+    if (!updatedGroup) {
+        const error = new Error("Unable to leave group");
+        error.statusCode = 409;
+        throw error;
+    }
+};
+
+const removeMember = async (group, userId, memberId) => {
+
+    if (!mongoose.isObjectIdOrHexString(memberId)) {
+        const error = new Error("Invalid member ID");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (new mongoose.Types.ObjectId(memberId).equals(userId)) {
+        const error = new Error("Use leave group to remove yourself");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const currentMember = group.members.find(
+        member => member.userId.equals(userId)
+    );
+
+    if (!currentMember ||
+        !["owner", "admin"].includes(currentMember.role)) {
+        const error = new Error("Admin permission required");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    const targetMember = group.members.find(
+        member => member.userId.equals(memberId)
+    );
+
+    if (!targetMember) {
+        const error = new Error("Member not found");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (targetMember.role === "owner") {
+        const error = new Error("Cannot remove group owner");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    if (currentMember.role === "admin" &&
+        targetMember.role === "admin") {
+        const error = new Error("Admin cannot remove another admin");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    const allowedRoles = currentMember.role === "owner"
+        ? ["admin", "member"]
+        : ["member"];
+
+    const updatedGroup = await Group.findOneAndUpdate(
+        {
+            _id: group._id,
+            $and: [
+                {
+                    members: {
+                        $elemMatch: {
+                            userId: userId,
+                            role: currentMember.role
+                        }
+                    }
+                },
+                {
+                    members: {
+                        $elemMatch: {
+                            userId: memberId,
+                            role: { $in: allowedRoles }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            $pull: {
+                members: { userId: memberId }
+            }
+        },
+        {
+            returnDocument: "after"
+        }
+    );
+
+    if (!updatedGroup) {
+        const error = new Error("Unable to remove member");
+        error.statusCode = 409;
+        throw error;
+    }
+};
+
+const updateMemberRole = async (group, userId, memberId, role) => {
+
+    if (!mongoose.isObjectIdOrHexString(memberId)) {
+        const error = new Error("Invalid member ID");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (!["admin", "member"].includes(role)) {
+        const error = new Error("Invalid member role");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const currentMember = group.members.find(
+        member => member.userId.equals(userId)
+    );
+
+    if (!currentMember || currentMember.role !== "owner") {
+        const error = new Error("Owner permission required");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    const targetMember = group.members.find(
+        member => member.userId.equals(memberId)
+    );
+
+    if (!targetMember) {
+        const error = new Error("Member not found");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (targetMember.role === "owner") {
+        const error = new Error("Cannot change owner role");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    if (targetMember.role === role) {
+        const error = new Error("Member already has this role");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const updatedGroup = await Group.findOneAndUpdate(
+        {
+            _id: group._id,
+            $and: [
+                {
+                    members: {
+                        $elemMatch: {
+                            userId: userId,
+                            role: "owner"
+                        }
+                    }
+                },
+                {
+                    members: {
+                        $elemMatch: {
+                            userId: memberId,
+                            role: targetMember.role
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            $set: {
+                "members.$[target].role": role
+            }
+        },
+        {
+            arrayFilters: [
+                {
+                    "target.userId": new mongoose.Types.ObjectId(memberId),
+                    "target.role": targetMember.role
+                }
+            ],
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+
+    if (!updatedGroup) {
+        const error = new Error("Unable to update member role");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    return updatedGroup.members.find(
+        member => member.userId.equals(memberId)
+    );
+};
+
+const transferOwnership = async (group, userId, newOwnerId) => {
+
+    if (!mongoose.isObjectIdOrHexString(newOwnerId)) {
+        const error = new Error("Invalid new owner ID");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (new mongoose.Types.ObjectId(newOwnerId).equals(userId)) {
+        const error = new Error("Cannot transfer ownership to yourself");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const currentOwner = group.members.find(
+        member => member.userId.equals(userId)
+    );
+
+    if (!currentOwner || currentOwner.role !== "owner") {
+        const error = new Error("Owner permission required");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    const newOwner = group.members.find(
+        member => member.userId.equals(newOwnerId)
+    );
+
+    if (!newOwner) {
+        const error = new Error("Member not found");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (!["admin", "member"].includes(newOwner.role)) {
+        const error = new Error("Invalid new owner role");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const updatedGroup = await Group.findOneAndUpdate(
+        {
+            _id: group._id,
+            $and: [
+                {
+                    members: {
+                        $elemMatch: {
+                            userId: userId,
+                            role: "owner"
+                        }
+                    }
+                },
+                {
+                    members: {
+                        $elemMatch: {
+                            userId: newOwnerId,
+                            role: { $in: ["admin", "member"] }
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            $set: {
+                "members.$[oldOwner].role": "admin",
+                "members.$[newOwner].role": "owner"
+            }
+        },
+        {
+            arrayFilters: [
+                {
+                    "oldOwner.userId": new mongoose.Types.ObjectId(userId),
+                    "oldOwner.role": "owner"
+                },
+                {
+                    "newOwner.userId": new mongoose.Types.ObjectId(newOwnerId),
+                    "newOwner.role": { $in: ["admin", "member"] }
+                }
+            ],
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+
+    if (!updatedGroup) {
+        const error = new Error("Unable to transfer ownership");
+        error.statusCode = 409;
+        throw error;
+    }
+
+    return updatedGroup;
+};
+
+export {
+    createGroup,
+    getMyGroups,
+    discoverPublicGroups,
+    updateGroup,
+    deleteGroup,
+    leaveGroup,
+    removeMember,
+    updateMemberRole,
+    transferOwnership
+};

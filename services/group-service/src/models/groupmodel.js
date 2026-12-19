@@ -8,7 +8,8 @@ const memberSchema = new mongoose.Schema({
     role: {
         type: String,
         enum: ["admin", "member", "owner"],
-        default: "member"
+        default: "member",
+        required: true
     },
     joinedAt: {
         type: Date,
@@ -20,11 +21,13 @@ const groupSchema = new mongoose.Schema({
     name: {
         type: String,
         required: true,
-        trim: true
+        trim: true,
+        maxlength: 100
     },
     description: {
         type: String,
-        trim: true
+        trim: true,
+        maxlength: 1000
     },
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
@@ -33,11 +36,13 @@ const groupSchema = new mongoose.Schema({
     visibility: {
         type: String,
         enum: ["public", "private"],
-        default: "private"
+        default: "private",
+        required: true
     },
     maxMembers: {
         type: Number,
         default: 100,
+        required: true,
         min: 2,
         max: 100,
         validate: {
@@ -49,6 +54,9 @@ const groupSchema = new mongoose.Schema({
 }, {
     timestamps: true
 });
+
+groupSchema.index({ "members.userId": 1 });
+groupSchema.index({ visibility: 1 });
 
 const Group = mongoose.model("Group", groupSchema);
 

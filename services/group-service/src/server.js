@@ -1,21 +1,50 @@
-import dotenv from 'dotenv';
+import "dotenv/config";
 import app from "./app.js";
 import connectDB from "./config/db.js";
 
-dotenv.config();
+const PORT = Number(process.env.PORT || 3002);
 
-const PORT =process.env.PORT || 3002;
+const startServer = async () => {
 
-const startServer = async() => {
-    try{
-        // await connectDB();
-        app.listen(PORT,()=>{
-            console.log("Group Service is Running on PORT",PORT);
-        })
-    }catch(error)
-    {
-        console.log("Error in Starting Server",error.message);
+    try {
+        if (
+            !Number.isInteger(PORT) ||
+            PORT < 1 ||
+            PORT > 65535
+        ) {
+            throw new Error("Invalid server port");
+        }
+
+        await connectDB();
+
+        const server = app.listen(PORT, () => {
+
+            console.log(
+                "Group Service is running on PORT",
+                PORT
+            );
+        });
+
+        server.on("error", (error) => {
+
+            console.error(
+                "Server error:",
+                error.code || error.name
+            );
+
+            process.exit(1);
+        });
+
     }
-}
+    catch (error) {
+
+        console.error(
+            "Error starting Group Service:",
+            error.name
+        );
+
+        process.exit(1);
+    }
+};
 
 startServer();

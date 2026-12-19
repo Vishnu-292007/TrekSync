@@ -10,6 +10,8 @@ RUN npm ci --workspace=@treksync/group-service --omit=dev
 
 COPY services/group-service/src/ ./services/group-service/src/
 
+COPY services/group-service/keys/public.pem ./services/group-service/keys/public.pem
+
 WORKDIR /app/services/group-service
 
 EXPOSE 3002
