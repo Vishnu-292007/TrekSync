@@ -1,6 +1,7 @@
 import {
   registerUserService,
   loginUserService,
+  getUserProfileService,
 } from "../services/user.service.js";
 import generateToken from "../utils/generateToken.js";
 
@@ -38,5 +39,18 @@ const loginUser = async (req, res, next) => {
     next(error);
   }
 };
+const getUserProfile = async (req, res, next) => {
+  try {
+    const user = await getUserProfileService(req.userId);
 
-export { registerUser, loginUser };
+    res.status(200).json({
+      success: true,
+      message: "User profile fetched successfully",
+      data: user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export { registerUser, loginUser, getUserProfile };

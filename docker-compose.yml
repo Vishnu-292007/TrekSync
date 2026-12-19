@@ -11,5 +11,18 @@ services:
     volumes:
       - mongodb_data:/data/db
 
+  user-service:
+    build: ./services/user-service
+    container_name: treksync-user-service
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./services/user-service/.env
+    volumes:
+      - ./services/user-service/keys:/app/keys:ro
+    depends_on:
+      - mongodb
+
 volumes:
   mongodb_data:

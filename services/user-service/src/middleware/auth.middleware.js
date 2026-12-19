@@ -1,4 +1,7 @@
 import jwt from "jsonwebtoken";
+import fs from "fs";
+
+const publicKey = fs.readFileSync("./keys/public.pem", "utf8");
 
 const authMiddleware = (req, res, next) => {
   try {
@@ -12,7 +15,9 @@ const authMiddleware = (req, res, next) => {
 
     const token = authHeader.split(" ")[1];
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, publicKey, {
+      algorithms: ["RS256"],
+    });
 
     req.userId = decoded.userId;
 
