@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Invitation from "../models/invitationmodel.js";
 import Group from "../models/groupmodel.js";
+import JoinRequest from "../models/joinrequestmodel.js";
 
 const inviteUser = async (group, invitedBy, invitedUser) => {
 
@@ -19,6 +20,7 @@ const inviteUser = async (group, invitedBy, invitedUser) => {
     try {
 
         return await mongoose.connection.transaction(async (session) => {
+
             const currentGroup = await Group.findById(
                 group._id
             ).session(session);
@@ -239,6 +241,24 @@ const respondToInvitation = async (
                 error.statusCode = 409;
                 throw error;
             }
+
+            // Cancel redundant pending join requests.
+            await JoinRequest.updateMany(
+                {
+                    groupId: group._id,
+                    requestedBy: userId,
+                    status: "pending"
+                },
+                {
+                    $set: {
+                        status: "cancelled"
+                    }
+                },
+                {
+                    session,
+                    runValidators: true
+                }
+            );
         }
 
         invitation.status = status;
