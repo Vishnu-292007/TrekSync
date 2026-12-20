@@ -170,8 +170,7 @@ Authorization: Bearer <access_token>
 
 ## 13. Automated Testing
 
-The automated tests currently require a local MongoDB
-replica set accessible through port 27018.
+The automated tests require a dedicated local MongoDB replica set. The default connection uses port 27018.
 
 Start an isolated test MongoDB container:
 
@@ -195,6 +194,39 @@ Run the automated tests from the repository root:
 ```bash
 npm test --workspace=@treksync/group-service
 ```
+
+
+### Test Database Configuration
+
+The common database helper is located at
+`tests/helpers/testDatabase.js`.
+
+The default MongoDB connection is:
+
+```text
+mongodb://127.0.0.1:27018/?replicaSet=rs0&directConnection=true
+```
+
+To configure a different local test connection,
+set the TEST_MONGO_URI environment variable.
+
+PowerShell example:
+
+```powershell
+$env:TEST_MONGO_URI = "mongodb://127.0.0.1:27018/?replicaSet=rs0&directConnection=true"
+npm test --workspace=@treksync/group-service
+Remove-Item Env:TEST_MONGO_URI
+```
+
+Safety restrictions:
+
+- Only local MongoDB addresses are permitted.
+- Port 27017 is prohibited.
+- Only approved test database names are allowed.
+- The URI must not specify a database name.
+- Tests do not use the application MONGO_URI.
+
+Always use a dedicated test MongoDB instance.
 
 Test files:
 

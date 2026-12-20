@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
+import { connectTestDatabase } from "./helpers/testDatabase.js";
 
 import Group from "../src/models/groupmodel.js";
 import Invitation from "../src/models/invitationmodel.js";
@@ -25,9 +26,7 @@ test("Invitation acceptance rolls back when invitation save fails", async () => 
 
     try {
 
-        await mongoose.connect(
-            "mongodb://127.0.0.1:27018/treksync_rollback_test?replicaSet=rs0&directConnection=true"
-        );
+        await connectTestDatabase("treksync_rollback_test");
 
         await Group.init();
         await Invitation.init();
