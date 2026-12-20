@@ -1,0 +1,10 @@
+POST http://localhost:3001/api/v1/users/login
+Content-Type: application/json
+
+{
+  "email": "testuser@example.com",
+  "password": "Test@12345"
+}
+### Get Profile (protected)
+GET http://localhost:3001/api/v1/users/profile
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2YjIyOTk0YzE5OGEwYWY0MmNhZTRhOTIiLCJpYXQiOjE3OTc0ODQ0ODAsImV4cCI6MTc5NzU3MDg4MH0.K3KC9nLHWdxN7V1RcObd7yyl5hNhZ0fVZeBJZzuN2CA

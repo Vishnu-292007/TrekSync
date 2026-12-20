@@ -1,0 +1,68 @@
+
+services:
+  mongodb:
+    image: mongo:8
+    container_name: treksync-mongodb
+    restart: unless-stopped
+    command:
+      - mongod
+      - --replSet
+      - rs0
+      - --keyFile
+      - /etc/mongo-keyfile/mongo-keyfile
+      - --bind_ip_all
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_keyfile:/etc/mongo-keyfile:ro
+
+  user-service:
+    build: ./services/user-service
+    container_name: treksync-user-service
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./services/user-service/.env
+    volumes:
+      - ./services/user-service/keys:/app/keys:ro
+    depends_on:
+      - mongodb
+
+  trip-service:
+    build:
+      context: .
+      dockerfile: services/trip-service/Dockerfile
+    container_name: treksync-trip-service
+    restart: unless-stopped
+    ports:
+      - "3002:5003"
+    env_file:
+      - ./services/trip-service/.env
+    depends_on:
+      - mongodb
+
+  group-service:
+    build:
+      context: .
+      dockerfile: services/group-service/Dockerfile
+    container_name: treksync-group-service
+    restart: unless-stopped
+    ports:
+      - "3003:3002"
+    env_file:
+      - ./services/group-service/.env
+    depends_on:
+      - mongodb
+
+volumes:
+  mongodb_data:
+    name: treksync_mongodb_data
+
+  mongodb_keyfile:
+    external: true
+    name: treksync_mongodb_keyfile
