@@ -24,5 +24,19 @@ services:
     depends_on:
       - mongodb
 
+  trip-service:
+    build:
+      context: .
+      dockerfile: services/trip-service/Dockerfile
+    container_name: treksync-trip-service
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    env_file:
+      - ./services/trip-service/.env
+    depends_on:
+      - mongodb
+
+
 volumes:
   mongodb_data:

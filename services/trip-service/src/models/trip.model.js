@@ -1,11 +1,14 @@
 
 import mongoose from "mongoose";
+
 const tripSchema = new mongoose.Schema({
     groupId: {
-        type: String
+        type: String,
+        required: true
     },
     title: {
-        type: String
+        type: String,
+        required: true
     },
     description: {
         type: String
@@ -20,15 +23,19 @@ const tripSchema = new mongoose.Schema({
         type: Date
     },
     createdBy: {
-        type: String
+        type: String,
+        required: true
     },
     status: {
-        type: String
+        type: String,
+        default: "planned"
     },
     createdAt: {
         type: Date,
         default: Date.now
     }
 });
+
 const Trip = mongoose.model("Trip", tripSchema);
+
 export default Trip;

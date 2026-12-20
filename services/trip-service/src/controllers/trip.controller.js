@@ -1,3 +1,4 @@
+
 import {
     createTrip,
     getTripsByGroup,
@@ -5,12 +6,14 @@ import {
     updateTrip,
     deleteTrip
 } from "../services/trip.service.js";
+
 export const createTripController = async (req, res) => {
     const { groupId } = req.params;
 
     const tripData = {
         ...req.body,
-        groupId
+        groupId,
+        createdBy: req.userId
     };
 
     const trip = await createTrip(tripData);
@@ -21,6 +24,7 @@ export const createTripController = async (req, res) => {
         data: trip
     });
 };
+
 export const getTripsByGroupController = async (req, res) => {
     const { groupId } = req.params;
 
@@ -32,6 +36,7 @@ export const getTripsByGroupController = async (req, res) => {
         data: trips
     });
 };
+
 export const getTripByIdController = async (req, res) => {
     const { tripId } = req.params;
 
@@ -43,6 +48,7 @@ export const getTripByIdController = async (req, res) => {
         data: trip
     });
 };
+
 export const updateTripController = async (req, res) => {
     const { tripId } = req.params;
 
@@ -54,6 +60,7 @@ export const updateTripController = async (req, res) => {
         data: trip
     });
 };
+
 export const deleteTripController = async (req, res) => {
     const { tripId } = req.params;
 
