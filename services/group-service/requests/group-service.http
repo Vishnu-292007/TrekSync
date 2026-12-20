@@ -1,0 +1,149 @@
+﻿@baseUrl = http://localhost:3002
+@tokenA = {{$dotenv TREKSYNC_TOKEN_A}}
+@tokenB = {{$dotenv TREKSYNC_TOKEN_B}}
+@tokenC = {{$dotenv TREKSYNC_TOKEN_C}}
+
+@groupId = REPLACE_GROUP_ID
+@invitationId = REPLACE_INVITATION_ID
+@requestId = REPLACE_REQUEST_ID
+@userBId = REPLACE_USER_B_ID
+@userCId = REPLACE_USER_C_ID
+
+### Health Check
+
+GET {{baseUrl}}/api/health
+
+
+### 1. Create Group
+
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+    "name": "Weekend Travelers",
+    "description": "Group API testing",
+    "visibility": "public",
+    "maxMembers": 10
+}
+
+
+### 2. Get My Groups
+
+GET {{baseUrl}}/api/groups/my-groups
+Authorization: Bearer {{tokenA}}
+
+
+### 3. Discover Public Groups
+
+GET {{baseUrl}}/api/groups/public
+Authorization: Bearer {{tokenA}}
+
+
+### 4. Get Pending Invitations
+
+GET {{baseUrl}}/api/groups/invitations/pending
+Authorization: Bearer {{tokenB}}
+
+
+### 5. Get Group Details
+
+GET {{baseUrl}}/api/groups/{{groupId}}
+Authorization: Bearer {{tokenA}}
+
+
+### 6. Update Group
+
+PATCH {{baseUrl}}/api/groups/{{groupId}}
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+    "name": "Updated Travelers",
+    "maxMembers": 15
+}
+
+
+### 7. Delete Group
+
+DELETE {{baseUrl}}/api/groups/{{groupId}}
+Authorization: Bearer {{tokenA}}
+
+
+### 8. Invite User B
+
+POST {{baseUrl}}/api/groups/{{groupId}}/invitations
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+    "invitedUser": "{{userBId}}"
+}
+
+
+### 9. Respond to Invitation
+
+PATCH {{baseUrl}}/api/groups/invitations/{{invitationId}}/respond
+Authorization: Bearer {{tokenB}}
+Content-Type: application/json
+
+{
+    "status": "accepted"
+}
+
+
+### 10. Send Join Request
+
+POST {{baseUrl}}/api/groups/{{groupId}}/join-requests
+Authorization: Bearer {{tokenC}}
+
+
+### 11. Respond to Join Request
+
+PATCH {{baseUrl}}/api/groups/{{groupId}}/join-requests/{{requestId}}/respond
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+    "status": "approved"
+}
+
+
+### 12. Get Pending Join Requests
+
+GET {{baseUrl}}/api/groups/{{groupId}}/join-requests/pending
+Authorization: Bearer {{tokenA}}
+
+
+### 13. Leave Group
+
+DELETE {{baseUrl}}/api/groups/{{groupId}}/leave
+Authorization: Bearer {{tokenC}}
+
+
+### 14. Remove Member
+
+DELETE {{baseUrl}}/api/groups/{{groupId}}/members/{{userCId}}
+Authorization: Bearer {{tokenA}}
+
+
+### 15. Update Member Role
+
+PATCH {{baseUrl}}/api/groups/{{groupId}}/members/{{userBId}}/role
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+    "role": "admin"
+}
+
+
+### 16. Transfer Ownership
+
+PATCH {{baseUrl}}/api/groups/{{groupId}}/ownership
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+    "newOwnerId": "{{userBId}}"
+}

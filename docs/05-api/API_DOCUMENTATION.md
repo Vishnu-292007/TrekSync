@@ -135,61 +135,383 @@ Refresh-token handling, token expiration and revocation policies will be finaliz
   }
 }
 ```
-
 ## 5. Group Service APIs
 
-**Responsibility:** Group creation, membership, invitations and access control.
+**Responsibility:** Group creation, public group discovery,
+membership management, invitations, join requests and access control.
 
-| Method | Endpoint                                            | Description                      |
-| ------ | --------------------------------------------------- | -------------------------------- |
-| POST   | `/groups`                                           | Create group                     |
-| GET    | `/groups`                                           | List accessible groups           |
-| GET    | `/groups/:groupId`                                  | Get group details                |
-| PATCH  | `/groups/:groupId`                                  | Update group                     |
-| DELETE | `/groups/:groupId`                                  | Delete group                     |
-| GET    | `/groups/discover`                                  | Discover public groups           |
-| POST   | `/groups/:groupId/join`                             | Request to join or join directly |
-| POST   | `/groups/:groupId/leave`                            | Leave group                      |
-| GET    | `/groups/:groupId/members`                          | List group members               |
-| DELETE | `/groups/:groupId/members/:userId`                  | Remove a member                  |
-| POST   | `/groups/:groupId/invitations`                      | Create invitation                |
-| POST   | `/invitations/:invitationId/accept`                 | Accept invitation                |
-| POST   | `/invitations/:invitationId/decline`                | Decline invitation               |
-| POST   | `/groups/:groupId/transfer-ownership`               | Transfer group ownership         |
-| POST   | `/groups/:groupId/join-requests/:requestId/approve` | Approve join request             |
-| POST   | `/groups/:groupId/join-requests/:requestId/reject`  | Reject join request              |
+**Implementation status:** Implemented and tested locally.
 
-### Example: Create Group
+### 5.1 Service Configuration
 
-**Request**
+| Environment | Base URL |
+| --- | --- |
+| Local development | http://localhost:3002/api/groups |
+| Team Docker Compose | http://localhost:3003/api/groups |
+| Internal Docker network | http://group-service:3002/api/groups |
 
-```json
-{
-  "name": "Weekend Travelers",
-  "description": "Travel and explore together",
-  "visibility": "private",
-  "joinPolicy": "approval",
-  "minMembers": 2,
-  "maxMembers": 10
-}
+The Group Service internally runs on port 3002.
+
+API Gateway routing and public API versioning are pending
+integration.
+
+### 5.2 Authentication
+
+All 16 Group Service business endpoints require a valid
+JWT access token issued by the User Service.
+
+```http
+Authorization: Bearer <access_token>
+Content-Type: application/json
 ```
 
-**Response**
+JWT signatures are verified using the RS256 algorithm
+and the shared public key.
+
+### 5.3 Implemented Endpoints
+
+All paths below are relative to `/api/groups`.
+
+| No. | Method | Endpoint | Permission | Success |
+| --- | --- | --- | --- | --- |
+| 1 | POST | / | Authenticated user | 201 |
+| 2 | GET | /my-groups | Authenticated user | 200 |
+| 3 | GET | /public | Authenticated user | 200 |
+| 4 | GET | /invitations/pending | Authenticated user | 200 |
+| 5 | GET | /:groupId | Group member | 200 |
+| 6 | PATCH | /:groupId | Owner or admin | 200 |
+| 7 | DELETE | /:groupId | Owner | 200 |
+| 8 | POST | /:groupId/invitations | Owner or admin | 201 |
+| 9 | PATCH | /invitations/:invitationId/respond | Invitation recipient | 200 |
+| 10 | POST | /:groupId/join-requests | Eligible authenticated user | 201 |
+| 11 | PATCH | /:groupId/join-requests/:requestId/respond | Owner or admin | 200 |
+| 12 | GET | /:groupId/join-requests/pending | Owner or admin | 200 |
+| 13 | DELETE | /:groupId/leave | Non-owner group member | 200 |
+| 14 | DELETE | /:groupId/members/:memberId | Owner or admin, subject to role restrictions | 200 |
+| 15 | PATCH | /:groupId/members/:memberId/role | Owner | 200 |
+| 16 | PATCH | /:groupId/ownership | Owner | 200 |
+
+The `memberId` parameter represents the user's ObjectId,
+not the membership subdocument ID.
+
+### 5.4 Create Group
+
+**Endpoint:** POST /api/groups
+
+**Request:**
 
 ```json
 {
-  "success": true,
-  "message": "Group created successfully",
-  "data": {
-    "groupId": "grp_123",
     "name": "Weekend Travelers",
+    "description": "Travel and explore together",
     "visibility": "private",
-    "ownerId": "usr_123"
-  }
+    "maxMembers": 10
 }
 ```
 
-The backend must enforce platform-configured limits and group permissions.
+**Validation:**
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| name | Yes | Non-empty string, maximum 100 characters |
+| description | No | String, maximum 1000 characters |
+| visibility | No | public or private; default private |
+| maxMembers | No | Integer from 2 to 100; default 100 |
+
+The creator automatically becomes the group owner.
+
+The backend manages member information, creator ID,
+roles and timestamps.
+
+**Example response (201 Created):**
+
+```json
+{
+    "success": true,
+    "message": "Group created successfully",
+    "data": {
+        "_id": "507f1f77bcf86cd799439011",
+        "name": "Weekend Travelers",
+        "description": "Travel and explore together",
+        "visibility": "private",
+        "maxMembers": 10,
+        "createdBy": "507f1f77bcf86cd799439012",
+        "members": [
+            {
+                "userId": "507f1f77bcf86cd799439012",
+                "role": "owner"
+            }
+        ]
+    }
+}
+```
+
+The example omits additional generated fields such as
+timestamps, membership subdocument IDs and version metadata.
+
+### 5.5 Update Group
+
+**Endpoint:** PATCH /api/groups/:groupId
+
+**Request:**
+
+```json
+{
+    "name": "Updated Travelers",
+    "maxMembers": 15
+}
+```
+
+Only name, description, visibility and maxMembers
+can be updated.
+
+At least one permitted field must be supplied.
+
+The maximum member limit cannot be reduced below
+the current membership count.
+
+### 5.6 Invitations
+
+**Send invitation:**
+
+POST /api/groups/:groupId/invitations
+
+```json
+{
+    "invitedUser": "507f1f77bcf86cd799439013"
+}
+```
+
+**Respond to invitation:**
+
+PATCH /api/groups/invitations/:invitationId/respond
+
+```json
+{
+    "status": "accepted"
+}
+```
+
+Allowed response values:
+
+- accepted
+- rejected
+
+**Retrieve pending invitations:**
+
+GET /api/groups/invitations/pending
+
+Only the intended recipient can respond to an invitation.
+
+### 5.7 Join Requests
+
+**Send join request:**
+
+POST /api/groups/:groupId/join-requests
+
+No request body is required.
+
+Direct join requests are supported for public groups.
+Private groups require an invitation.
+
+**Respond to join request:**
+
+PATCH /api/groups/:groupId/join-requests/:requestId/respond
+
+```json
+{
+    "status": "approved"
+}
+```
+
+Allowed response values:
+
+- approved
+- rejected
+
+**Retrieve pending join requests:**
+
+GET /api/groups/:groupId/join-requests/pending
+
+Only the group owner or an admin can review requests.
+
+### 5.8 Membership Management
+
+**Leave group:**
+
+DELETE /api/groups/:groupId/leave
+
+The owner must transfer ownership before leaving.
+
+**Remove member:**
+
+DELETE /api/groups/:groupId/members/:memberId
+
+The owner cannot be removed.
+
+An admin cannot remove another admin.
+
+**Update member role:**
+
+PATCH /api/groups/:groupId/members/:memberId/role
+
+```json
+{
+    "role": "admin"
+}
+```
+
+Allowed roles for this operation:
+
+- admin
+- member
+
+Only the owner can change member roles.
+
+**Transfer ownership:**
+
+PATCH /api/groups/:groupId/ownership
+
+```json
+{
+    "newOwnerId": "507f1f77bcf86cd799439013"
+}
+```
+
+The new owner must be an existing group member.
+The previous owner becomes an admin.
+
+The createdBy field continues to identify the original
+group creator.
+
+### 5.9 Group Permissions
+
+| Operation | Owner | Admin | Member |
+| --- | --- | --- | --- |
+| View group details | Yes | Yes | Yes |
+| Update group | Yes | Yes | No |
+| Delete group | Yes | No | No |
+| Send invitations | Yes | Yes | No |
+| Review join requests | Yes | Yes | No |
+| Remove ordinary members | Yes | Yes | No |
+| Remove admins | Yes | No | No |
+| Change member roles | Yes | No | No |
+| Transfer ownership | Yes | No | No |
+| Leave group directly | No | Yes | Yes |
+
+### 5.10 Membership Consistency
+
+The Group Service uses MongoDB transactions for
+membership-related operations.
+
+The backend prevents:
+
+- Duplicate group memberships.
+- Duplicate pending invitations.
+- Duplicate pending join requests.
+- Membership additions beyond group capacity.
+- Unauthorized membership changes.
+
+Invitation statuses:
+
+- pending
+- accepted
+- rejected
+- cancelled
+
+Join request statuses:
+
+- pending
+- approved
+- rejected
+- cancelled
+
+When a user accepts an invitation, their redundant
+pending join request is automatically cancelled.
+
+When a join request is approved, the user's redundant
+pending invitation is automatically cancelled.
+
+The cancelled status is managed internally and cannot
+be submitted directly by clients.
+
+Membership addition and automatic cancellation occur
+within the same database transaction.
+
+Deleting a group also removes its associated invitations
+and join requests within a transaction.
+
+### 5.11 Response Format
+
+Successful response with data:
+
+```json
+{
+    "success": true,
+    "message": "Group details retrieved successfully",
+    "data": {}
+}
+```
+
+The data field contains an object or array depending
+on the endpoint.
+
+Successful delete, leave and remove operations:
+
+```json
+{
+    "success": true,
+    "message": "Group deleted successfully"
+}
+```
+
+Error response:
+
+```json
+{
+    "success": false,
+    "message": "Invalid group name"
+}
+```
+
+### 5.12 HTTP Status Codes
+
+| Status | Meaning |
+| --- | --- |
+| 200 | Successful operation |
+| 201 | Resource created |
+| 400 | Invalid input or validation failure |
+| 401 | Missing or invalid access token |
+| 403 | Insufficient permissions |
+| 404 | Resource not found |
+| 409 | Duplicate record or conflicting operation |
+| 413 | Request body too large |
+| 500 | Internal server error |
+
+Internal server details are not exposed to clients.
+
+### 5.13 Health Endpoint
+
+GET /api/health
+
+This endpoint is separate from the 16 business endpoints
+and does not require authentication.
+
+Expected status: 200 OK.
+
+### 5.14 Pending Integration
+
+The following features are planned but are not yet
+implemented or fully integrated:
+
+- gRPC-based user existence verification.
+- Internal mTLS communication.
+- API Gateway routing and public API versioning.
+- Valkey integration.
+- Event publishing and notification integration.
+- Platform-configurable group limits.
+- Standardized application error codes.
+- Full shared-environment integration testing.
 
 ## 6. Trip Service APIs
 
