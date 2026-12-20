@@ -1,17 +1,19 @@
 
 FROM node:22-alpine
 
-WORKDIR /app/services/trip-service
+WORKDIR /app
 
-COPY services/trip-service/package.json ./package.json
+COPY package.json package-lock.json ./
+COPY services/trip-service/package.json ./services/trip-service/
 
-RUN npm install --omit=dev
+RUN npm ci --workspace=@treksync/trip-service --omit=dev
 
-COPY services/trip-service/src ./src
-
+COPY services/trip-service/src/ ./services/trip-service/src/
 COPY shared/utils /app/shared/utils
 COPY shared/keys/public.pem /app/shared/keys/public.pem
 
-EXPOSE 3002
+WORKDIR /app/services/trip-service
+
+EXPOSE 5003
 
 CMD ["npm", "start"]
