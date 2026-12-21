@@ -12,6 +12,8 @@ COPY services/group-service/src/ ./services/group-service/src/
 
 COPY services/group-service/keys/public.pem ./services/group-service/keys/public.pem
 
+COPY shared/proto/user.proto ./shared/proto/user.proto
+
 WORKDIR /app/services/group-service
 
 EXPOSE 3002
