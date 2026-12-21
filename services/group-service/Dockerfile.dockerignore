@@ -7,3 +7,9 @@
 **/requests
 **/coverage
 **/private.pem
+
+# Exclude mTLS credentials
+certs/
+**/certs/
+**/*.key
+**/*.csr
