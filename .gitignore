@@ -1,3 +1,4 @@
+
 # Dependencies
 node_modules/
 
@@ -30,9 +31,10 @@ Thumbs.db
 *.tmp
 *.temp
 
-# Private JWT key
+# Private JWT keys
 **/keys/private.pem
-# Local mTLS credentials
+
+# Local mTLS certificates and credentials
 /certs/
 
 # Private TLS keys
