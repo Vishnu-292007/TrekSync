@@ -32,3 +32,6 @@ Thumbs.db
 
 # Private JWT key
 **/keys/private.pem
+
+# Local mTLS certificates and private keys
+/certs/
