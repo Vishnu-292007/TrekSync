@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Invitation from "../models/invitationmodel.js";
 import Group from "../models/groupmodel.js";
 import JoinRequest from "../models/joinrequestmodel.js";
+import { verifyUserExists } from "./userverificationservice.js";
 
 const inviteUser = async (group, invitedBy, invitedUser) => {
 
@@ -16,6 +17,21 @@ const inviteUser = async (group, invitedBy, invitedUser) => {
         error.statusCode = 401;
         throw error;
     }
+
+    // Check sender permission before contacting User Service.
+    const sender = group.members.find(
+        member => member.userId.equals(invitedBy)
+    );
+
+    if (!sender || !["owner", "admin"].includes(sender.role)) {
+        const error = new Error("Admin permission required");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    // Verify that the invited user exists through gRPC.
+    // Keep the network request outside the MongoDB transaction.
+    await verifyUserExists(invitedUser);
 
     try {
 
