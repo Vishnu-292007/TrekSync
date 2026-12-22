@@ -1,92 +1,88 @@
+import "dotenv/config";
+import app from "./app.js";
+import connectDB from "./config/db.js";
+import { startGroupGrpcServer } from "./grpc/server.js";
+import { closeUserClient } from "./grpc/userClient.js";
 
-import grpc from "@grpc/grpc-js";
-import protoLoader from "@grpc/proto-loader";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+const PORT = Number(process.env.PORT || 3002);
 
-import { validateGroupMembership } from "./groupHandlers.js";
+let httpServer;
+let grpcServer;
 
-const protoPath = fileURLToPath(
-    new URL("../../../../shared/proto/group.proto", import.meta.url)
-);
-
-function getRequiredEnv(name) {
-    const value = process.env[name];
-
-    if (!value?.trim()) {
-        throw new Error(`${name} is required for Group gRPC server`);
-    }
-
-    return value.trim();
-}
-
-export async function startGroupGrpcServer() {
-    const packageDefinition = protoLoader.loadSync(protoPath, {
-        keepCase: true,
-        defaults: true,
-        oneofs: true
-    });
-
-    const groupProto =
-        grpc.loadPackageDefinition(packageDefinition).group;
-
-    const ca = fs.readFileSync(
-        getRequiredEnv("GROUP_GRPC_CA_PATH")
-    );
-
-    const serverCert = fs.readFileSync(
-        getRequiredEnv("GROUP_GRPC_SERVER_CERT_PATH")
-    );
-
-    const serverKey = fs.readFileSync(
-        getRequiredEnv("GROUP_GRPC_SERVER_KEY_PATH")
-    );
-
-    const credentials = grpc.ServerCredentials.createSsl(
-        ca,
-        [
-            {
-                private_key: serverKey,
-                cert_chain: serverCert
-            }
-        ],
-        true
-    );
-
-    const port = Number(
-        process.env.GROUP_GRPC_PORT ?? 50052
-    );
-
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error("Invalid GROUP_GRPC_PORT");
-    }
-
-    const server = new grpc.Server();
-
-    server.addService(groupProto.GroupService.service, {
-        ValidateGroupMembership: validateGroupMembership
-    });
-
-    const address = `0.0.0.0:${port}`;
-
+const startServer = async () => {
     try {
-        const boundPort = await new Promise((resolve, reject) => {
-            server.bindAsync(address, credentials, (error, port) => {
-                if (error) {
-                    reject(error);
-                } else {
-                    resolve(port);
-                }
+        // Validate HTTP port
+        if (
+            !Number.isInteger(PORT) ||
+            PORT < 1 ||
+            PORT > 65535
+        ) {
+            throw new Error("Invalid HTTP server port");
+        }
+
+        // Step 1: Connect to MongoDB
+        await connectDB();
+        console.log("MongoDB connection ready");
+
+        // Step 2: Start secure Group Service gRPC server
+        grpcServer = await startGroupGrpcServer();
+
+        // Step 3: Start existing Group Service HTTP server
+        httpServer = await new Promise((resolve, reject) => {
+            const server = app.listen(PORT);
+
+            server.once("listening", () => {
+                resolve(server);
             });
+
+            server.once("error", reject);
         });
 
         console.log(
-            `Group Service gRPC server listening on port ${boundPort}`
+            `Group Service HTTP server running on port ${PORT}`
         );
 
-        return server;
     } catch (error) {
-        server.forceShutdown();
-        throw error;
+        console.error(
+            "Error starting Group Service:",
+            error.name,
+            error.message
+        );
+
+        if (grpcServer) {
+            grpcServer.forceShutdown();
+        }
+
+        closeUserClient();
+
+        process.exit(1);
     }
-}
+};
+
+// Graceful shutdown
+const shutdown = () => {
+    console.log("Shutting down Group Service...");
+
+    closeUserClient();
+
+    if (grpcServer) {
+        grpcServer.tryShutdown((error) => {
+            if (error) {
+                console.error(
+                    "gRPC shutdown error:",
+                    error.message
+                );
+                grpcServer.forceShutdown();
+            }
+        });
+    }
+
+    if (httpServer) {
+        httpServer.close();
+    }
+};
+
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
+
+startServer();
