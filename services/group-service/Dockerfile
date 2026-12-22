@@ -13,6 +13,7 @@ COPY services/group-service/src/ ./services/group-service/src/
 COPY services/group-service/keys/public.pem ./services/group-service/keys/public.pem
 
 COPY shared/proto/user.proto ./shared/proto/user.proto
+COPY shared/proto/group.proto ./shared/proto/group.proto
 
 WORKDIR /app/services/group-service
 
