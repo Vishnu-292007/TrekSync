@@ -1,10 +1,4 @@
-import fs from "node:fs";
-import mongoose from "mongoose";
-import verifyToken from "../../../../shared/utils/verifyToken.js";
-
-const publicKey = fs.readFileSync(
-    new URL("../../../../shared/keys/public.pem", import.meta.url),
-    "utf8");
+import { verifyAccessToken } from "../utils/verifyAccessToken.js";
 
 export default function authMiddleware(req, res, next) {
     const authHeader = req.headers.authorization;
@@ -20,6 +14,7 @@ export default function authMiddleware(req, res, next) {
     }
 
     const match = authHeader.match(/^Bearer +(\S+)$/i);
+
     if (!match) {
         const error = new Error("Invalid authorization format");
 
@@ -30,31 +25,11 @@ export default function authMiddleware(req, res, next) {
         return next(error);
     }
 
-    const token = match[1];
-
     try {
-        const decoded = verifyToken(token, publicKey);
+        const { userId } = verifyAccessToken(match[1]);
 
-        if (
-            !decoded || typeof decoded !== "object"
-            || !Number.isFinite(decoded.exp) || typeof decoded.userId !== "string"
-            || !mongoose.isObjectIdOrHexString(decoded.userId)
-        ) {
-            const error = new Error("Invalid token payload");
-
-            error.statusCode = 401;
-            error.publicMessage = error.message;
-            error.publicCode = "INVALID_TOKEN_PAYLOAD";
-            return next(error);
-        }
-        req.userId = decoded.userId;
-    } catch (err) {
-        const error = new Error("Invalid or Expired token");
-
-        error.statusCode = 401;
-        error.publicMessage = error.message;
-        error.publicCode = "INVALID_TOKEN";
-
+        req.userId = userId;
+    } catch (error) {
         return next(error);
     }
 

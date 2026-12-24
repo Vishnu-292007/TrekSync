@@ -1,4 +1,15 @@
 import { sendMessage, getMessages, deleteMessage } from "../services/message.service.js";
+import { emitToGroup } from "../socket/message.socket.js";
+
+function broadcastGroupEvent(req, groupId, event, data) {
+    const io = req.app.get("io");
+    if (!io) return;
+
+    // The database write has succeeded, so delivery failures must not change the HTTP response.
+    emitToGroup(io, groupId, event, data).catch((error) => {
+        console.error("Real-time delivery failed:", event, error.name);
+    });
+}
 
 export async function sendMessageController(req, res, next) {
     try {
@@ -12,6 +23,8 @@ export async function sendMessageController(req, res, next) {
             senderId,
             content,
         );
+
+        broadcastGroupEvent(req, groupId, "message:new", { groupId, message });
 
         return res.status(201).json({
             success: true,
@@ -56,6 +69,8 @@ export async function deleteMessageController(req, res, next) {
             messageId,
             userId
         );
+
+        broadcastGroupEvent(req, result.groupId, "message:deleted", result);
 
         return res.status(200).json({
             success: true,
