@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package group;
+
+service GroupService {
+  rpc ValidateGroupMembership (
+    ValidateGroupMembershipRequest
+  ) returns (
+    ValidateGroupMembershipResponse
+  );
+}
+
+message ValidateGroupMembershipRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message ValidateGroupMembershipResponse {
+  bool group_exists = 1;
+  bool is_member = 2;
+  string role = 3;
+}

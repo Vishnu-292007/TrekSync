@@ -1,0 +1,138 @@
+services:
+  mongodb:
+    image: mongo:8
+    container_name: treksync-mongodb
+    restart: unless-stopped
+    command:
+      - mongod
+      - --replSet
+      - rs0
+      - --keyFile
+      - /etc/mongo-keyfile/mongo-keyfile
+      - --bind_ip_all
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_keyfile:/etc/mongo-keyfile:ro
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: treksync-rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    container_name: treksync-user-service
+    restart: unless-stopped
+    stop_grace_period: 40s
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./services/user-service/.env
+    volumes:
+      - ./services/user-service/keys:/app/services/user-service/keys:ro
+      - ./certs/user-service:/app/certs/user-service:ro
+      - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+    depends_on:
+      mongodb:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  trip-service:
+    build:
+      context: .
+      dockerfile: services/trip-service/Dockerfile
+    container_name: treksync-trip-service
+    restart: unless-stopped
+    ports:
+      - "3002:5003"
+    env_file:
+      - ./services/trip-service/.env
+    depends_on:
+      - mongodb
+
+  group-service:
+    build:
+      context: .
+      dockerfile: services/group-service/Dockerfile
+    container_name: treksync-group-service
+    restart: unless-stopped
+    ports:
+      - "3003:3002"
+    env_file:
+      - ./services/group-service/.env
+    environment:
+      USER_GRPC_ADDRESS: user-service:50051
+      USER_GRPC_TIMEOUT_MS: "3000"
+      GRPC_CA_PATH: /app/certs/ca.crt
+      GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
+      GRPC_CLIENT_KEY_PATH: /app/certs/client.key
+    volumes:
+      - ./certs/group-service/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/group-service/client.crt:/app/certs/client.crt:ro
+      - ./certs/group-service/client.key:/app/certs/client.key:ro
+    depends_on:
+      - mongodb
+
+  social-service:
+    build:
+      context: .
+      dockerfile: services/social-service/Dockerfile
+    container_name: treksync-social-service
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7000:7000"
+    # Use a service-specific connection string for mongodb:27017/treksync_social.
+    env_file:
+      - ./services/social-service/.env
+    environment:
+      PORT: "7000"
+      GROUP_GRPC_ADDRESS: group-service:50052
+      GRPC_CA_PATH: /app/certs/ca.crt
+      GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
+      GRPC_CLIENT_KEY_PATH: /app/certs/client.key
+    volumes:
+      - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/social-service/client.crt:/app/certs/client.crt:ro
+      - ./certs/social-service/client.key:/app/certs/client.key:ro
+    depends_on:
+      - mongodb
+      - group-service
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7000/ready').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  mongodb_data:
+    name: treksync_mongodb_data
+
+  mongodb_keyfile:
+    external: true
+    name: treksync_mongodb_keyfile
+
+  rabbitmq_data:
+    name: treksync_rabbitmq_data
