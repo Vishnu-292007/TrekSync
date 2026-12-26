@@ -8,10 +8,17 @@ const notificationSchema = new mongoose.Schema(
       index: true
     },
 
+    eventId: {
+      type: String,
+      trim: true,
+      immutable: true
+    },
+
     type: {
       type: String,
       required: true,
       enum: [
+        "welcome",
         "group_invitation",
         "join_request",
         "group_activity",
@@ -61,6 +68,20 @@ notificationSchema.index({
   isRead: 1,
   createdAt: -1
 });
+
+notificationSchema.index(
+  {
+    eventId: 1,
+    recipientId: 1,
+    type: 1
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      eventId: { $type: "string" }
+    }
+  }
+);
 
 const Notification = mongoose.model(
   "Notification",
