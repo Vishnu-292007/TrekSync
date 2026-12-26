@@ -3,7 +3,8 @@ import fs from "node:fs";
 import mongoose from "mongoose";
 
 const publicKey = fs.readFileSync(
-    new URL("../../keys/public.pem", import.meta.url),
+    process.env.JWT_PUBLIC_KEY_PATH?.trim() ||
+        new URL("../../keys/public.pem", import.meta.url),
     "utf8"
 );
 
