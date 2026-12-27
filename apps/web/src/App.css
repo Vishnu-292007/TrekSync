@@ -1,0 +1,17 @@
+.placeholder-page {
+  background: #ffffff;
+  border: 1px solid #edf0ed;
+  border-radius: 14px;
+  padding: 35px;
+}
+
+.placeholder-page h1 {
+  color: #203c2c;
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+
+.placeholder-page p {
+  color: #849087;
+  font-size: 14px;
+}

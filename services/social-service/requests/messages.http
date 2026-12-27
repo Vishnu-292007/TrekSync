@@ -1,0 +1,29 @@
+@baseUrl = http://127.0.0.1:7000
+@token = {{$processEnv TREKSYNC_TOKEN}}
+@groupId = {{$processEnv TREKSYNC_GROUP_ID}}
+
+### Send as the authenticated member
+# @name sendMessage
+POST {{baseUrl}}/groups/{{groupId}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "content": "Meet at the trailhead at 7 AM."
+}
+
+### Read the latest two messages
+# @name latest
+GET {{baseUrl}}/groups/{{groupId}}/messages?limit=2
+Authorization: Bearer {{token}}
+
+### Run only when the latest response has data.hasMore set to true
+GET {{baseUrl}}/groups/{{groupId}}/messages?limit=2&cursor={{latest.response.body.$.data.nextCursor}}
+Authorization: Bearer {{token}}
+
+### Delete only the message created by the sendMessage request above
+DELETE {{baseUrl}}/messages/{{sendMessage.response.body.$.data._id}}
+Authorization: Bearer {{token}}
+
+### Missing token returns 401
+GET {{baseUrl}}/groups/{{groupId}}/messages

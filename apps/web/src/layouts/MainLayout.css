@@ -1,0 +1,29 @@
+
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+ background: #faf8f2;
+}
+
+.main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-content {
+  flex: 1;
+  padding: 32px 35px;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .page-content {
+    padding: 22px 16px;
+  }
+}

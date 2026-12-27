@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Socket.IO Demo</title>
+</head>
+
+<body>
+
+    <h1>TrekSync Socket Demo</h1>
+    <p id="status">Connecting...</p>
+    <ul id="messages"></ul>
+
+    <form id="messageForm">
+        <input type="text" id="messageInput" placeholder="Enter your message" autocomplete="off">
+        <button type="submit">Send</button>
+    </form><br><br>
+    <form id="indv">
+
+        <input type="text" id="int" placeholder="Enter your id" autocomplete="off">
+        <input type="text" id="msg" placeholder="Enter your message" autocomplete="off">
+        <button type="submit">Send</button>
+    </form>
+
+
+    <script src="/socket.io/socket.io.js"></script>
+
+    <script>
+        const socket = io();
+        const form = document.getElementById("messageForm");
+        const input = document.getElementById("messageInput");
+        const messages = document.getElementById("messages");
+        const indv = document.getElementById("indv");
+        const int = document.getElementById("int");
+        const msg = document.getElementById('msg');
+
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            console.log("subitted");
+            const message = input.value.trim();
+
+            if (!message) { return; }
+            socket.emit("sendMessage", message);
+
+            input.value = "";
+
+        });
+
+        indv.addEventListener("submit", (event) => {
+            event.preventDefault();
+            const message = msg.value.trim();
+            socket.emit("send", {
+                id: int.value.trim(),
+                ip: message
+            });
+            msg.value = "";
+            int.value = "";
+        });
+        socket.on("post", (data) => {
+            console.log(data.ip);
+        });
+        socket.on("receiveMessage", (data) => {
+            const item = document.createElement("li");
+            const sender = data.senderId === socket.id ? "YOU" : data.senderId;
+            item.textContent = `${sender}:${data.content}`;
+            messages.appendChild(item);
+        });
+
+        socket.on("connect", () => {
+            console.log("Connected browser:", socket.id);
+
+            document.getElementById("status").textContent =
+                "Connected: " + socket.id;
+        });
+
+        socket.on("disconnect", (reason) => {
+            document.getElementById("status").textContent =
+                "Disconnected" + reason;
+        });
+    </script>
+
+</body>
+
+</html>

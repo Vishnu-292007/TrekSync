@@ -1,0 +1,13 @@
+# Allow only the runtime files, workspace manifests and public shared assets.
+**
+!package.json
+!package-lock.json
+!services/social-service/package.json
+!services/social-service/src/**
+!shared/keys/public.pem
+!shared/utils/verifyToken.js
+!shared/proto/group.proto
+**/.env*
+**/node_modules
+**/*.key
+**/private.pem

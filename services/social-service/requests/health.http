@@ -1,0 +1,7 @@
+@baseUrl = http://127.0.0.1:7000
+
+### HTTP server health
+GET {{baseUrl}}/health
+
+### MongoDB readiness
+GET {{baseUrl}}/ready
