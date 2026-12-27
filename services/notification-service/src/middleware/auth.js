@@ -2,10 +2,9 @@ import fs from "node:fs";
 import mongoose from "mongoose";
 import verifyToken from "../../../../shared/utils/verifyToken.js";
 
-const publicKey = fs.readFileSync(
-  new URL("../../../../shared/keys/public.pem", import.meta.url),
-  "utf8"
-);
+const publicKeyPath = process.env.JWT_PUBLIC_KEY_PATH?.trim() ||
+  new URL("../../../../shared/keys/public.pem", import.meta.url);
+const publicKey = fs.readFileSync(publicKeyPath, "utf8");
 
 export default function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization;
