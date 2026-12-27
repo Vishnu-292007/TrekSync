@@ -21,7 +21,10 @@ function getErrorMessage(error) {
 function NotificationsPage() {
   const [readFilter, setReadFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
-  const feedQuery = useNotificationFeed(10)
+  const feedQuery = useNotificationFeed(10, true, {
+    isRead: readFilter === 'unread' ? false : undefined,
+    type: categoryFilter === 'all' ? undefined : categoryFilter,
+  })
   const countQuery = useUnreadNotificationCount()
   const markRead = useMarkNotificationRead()
   const markAll = useMarkAllNotificationsRead()
@@ -30,16 +33,14 @@ function NotificationsPage() {
     () => feedQuery.data?.pages?.flatMap((page) => page?.notifications ?? []) ?? [],
     [feedQuery.data],
   )
-  const visibleNotifications = notifications.filter((notification) => {
-    const matchesRead = readFilter === 'all' || !notification.isRead
-    const matchesCategory = categoryFilter === 'all' || notification.type === categoryFilter
-    return matchesRead && matchesCategory
-  })
+  const visibleNotifications = notifications
   const unreadCount = countQuery.data ?? notifications.filter((notification) => !notification.isRead).length
-  const hasUnread = notifications.some((notification) => !notification.isRead)
+  const hasUnread = unreadCount > 0
   const lastPage = feedQuery.data?.pages?.at(-1)
   const canLoadMore = Boolean(lastPage?.pagination && lastPage.pagination.page < lastPage.pagination.totalPages)
   const mutationError = markRead.error || markAll.error
+  const hasActiveFilters = readFilter !== 'all' || categoryFilter !== 'all'
+  const hasFeedData = feedQuery.data !== undefined
 
   return (
     <section className="notifications-page" aria-labelledby="notifications-title">
@@ -66,6 +67,12 @@ function NotificationsPage() {
         <span className="notifications-summary-icon"><Bell size={18} /></span>
         <span><strong>{unreadCount}</strong> unread {unreadCount === 1 ? 'notification' : 'notifications'}</span>
       </div>
+      {countQuery.isError && (
+        <p className="notifications-feedback is-error" role="status">
+          The unread count could not be refreshed.
+          {' '}<button type="button" onClick={() => countQuery.refetch()}>Retry</button>
+        </p>
+      )}
 
       <div className="notifications-toolbar">
         <div className="notifications-filter-tabs" role="group" aria-label="Filter notifications by read status">
@@ -91,17 +98,23 @@ function NotificationsPage() {
           <span>Loading your notifications…</span>
         </div>
       )}
-      {feedQuery.isError && (
+      {feedQuery.isError && !hasFeedData && (
         <div className="notifications-state is-error" role="alert">
           <span>{getErrorMessage(feedQuery.error)}</span>
           <button type="button" onClick={() => feedQuery.refetch()}><RefreshCw size={16} /> Retry</button>
         </div>
       )}
-      {feedQuery.isSuccess && visibleNotifications.length === 0 && (
+      {feedQuery.isError && hasFeedData && (
+        <p className="notifications-feedback is-error" role="status">
+          Couldn’t refresh notifications. Showing the latest results already loaded.
+          {' '}<button type="button" onClick={() => feedQuery.refetch()}>Retry</button>
+        </p>
+      )}
+      {hasFeedData && visibleNotifications.length === 0 && (
         <div className="notifications-state is-empty">
           <span className="notifications-empty-icon"><Bell size={22} /></span>
-          <h2>{readFilter === 'unread' ? 'You’re all caught up' : notifications.length ? 'No matches found' : 'No notifications yet'}</h2>
-          <p>{readFilter === 'unread' ? 'New group and trip updates will show here.' : notifications.length ? 'Try a different notification category.' : 'When your groups and trips have news, you’ll find it here.'}</p>
+          <h2>{hasActiveFilters ? (readFilter === 'unread' && categoryFilter === 'all' ? 'You’re all caught up' : 'No matching notifications') : 'No notifications yet'}</h2>
+          <p>{hasActiveFilters ? (readFilter === 'unread' && categoryFilter === 'all' ? 'New group and trip updates will show here.' : 'Try changing or clearing your filters.') : 'When your groups and trips have news, you’ll find it here.'}</p>
         </div>
       )}
 
@@ -122,7 +135,7 @@ function NotificationsPage() {
         <div className="notifications-load-more">
           <button type="button" onClick={() => feedQuery.fetchNextPage()} disabled={feedQuery.isFetchingNextPage}>
             {feedQuery.isFetchingNextPage && <LoaderCircle size={16} className="notification-spinner" />}
-            {feedQuery.isFetchingNextPage ? 'Loading more…' : 'Load more'}
+            {feedQuery.isFetchingNextPage ? 'Loading more…' : feedQuery.isFetchNextPageError ? 'Retry loading more' : 'Load more'}
           </button>
         </div>
       )}

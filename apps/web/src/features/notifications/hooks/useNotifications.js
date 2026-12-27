@@ -10,13 +10,18 @@ export const notificationKeys = {
   all: ['notifications'],
   unreadCount: ['notifications', 'unread-count'],
   lists: ['notifications', 'list'],
-  list: (limit) => ['notifications', 'list', limit],
+  list: (limit, filters) => ['notifications', 'list', limit, filters],
 }
 
-export function useNotificationFeed(limit = 10, enabled = true) {
+export function useNotificationFeed(limit = 10, enabled = true, filters = {}) {
+  const normalizedFilters = {
+    ...(filters.isRead === undefined ? {} : { isRead: filters.isRead }),
+    ...(filters.type ? { type: filters.type } : {}),
+  }
+
   return useInfiniteQuery({
-    queryKey: notificationKeys.list(limit),
-    queryFn: ({ pageParam }) => getNotifications({ page: pageParam, limit }),
+    queryKey: notificationKeys.list(limit, normalizedFilters),
+    queryFn: ({ pageParam }) => getNotifications({ page: pageParam, limit, ...normalizedFilters }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       const pagination = lastPage?.pagination
@@ -26,6 +31,7 @@ export function useNotificationFeed(limit = 10, enabled = true) {
     },
     enabled,
     staleTime: 15000,
+    refetchInterval: (query) => enabled && query.state.status === 'success' ? 45000 : false,
     retry: false,
   })
 }

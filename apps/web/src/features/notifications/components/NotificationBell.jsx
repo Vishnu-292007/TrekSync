@@ -73,14 +73,27 @@ function NotificationBell() {
             )}
           </div>
 
+          {countQuery.isError && (
+            <div className="notification-popover-state is-error" role="status">
+              <p>The unread count could not be refreshed.</p>
+              <button type="button" onClick={() => countQuery.refetch()}>Try again</button>
+            </div>
+          )}
+
           {feedQuery.isPending && <div className="notification-popover-state" role="status"><LoaderCircle size={18} className="notification-spinner" /> Loading updates…</div>}
-          {feedQuery.isError && (
+          {feedQuery.isError && !feedQuery.data && (
             <div className="notification-popover-state is-error" role="alert">
               <p>{feedQuery.error?.response?.status === 401 ? 'Sign in again to see your notifications.' : 'Notifications could not be loaded.'}</p>
               <button type="button" onClick={() => feedQuery.refetch()}>Try again</button>
             </div>
           )}
-          {feedQuery.isSuccess && recent.length === 0 && (
+          {feedQuery.isError && feedQuery.data && (
+            <div className="notification-popover-state is-error" role="status">
+              <p>Couldn’t refresh notifications.</p>
+              <button type="button" onClick={() => feedQuery.refetch()}>Try again</button>
+            </div>
+          )}
+          {feedQuery.data && recent.length === 0 && !feedQuery.isError && (
             <div className="notification-popover-state">You’re all caught up.</div>
           )}
           {recent.length > 0 && (

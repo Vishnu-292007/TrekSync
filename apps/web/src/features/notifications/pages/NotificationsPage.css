@@ -42,6 +42,7 @@
 @keyframes notification-spin{to{transform:rotate(360deg)}}
 .notifications-feedback{margin:12px 0 0;padding:10px 12px;border-left:3px solid #5b8a63;border-radius:5px;background:#eef5ed;color:#315a39;font-size:13px}
 .notifications-feedback.is-error{border-color:#b64e40;background:#fff1ee;color:#82392f}
+.notifications-feedback button{margin-left:5px;border:0;background:transparent;color:#245c46;font:700 13px 'DM Sans',sans-serif;text-decoration:underline;cursor:pointer}
 .notifications-state{display:flex;align-items:center;justify-content:center;gap:10px;min-height:150px;margin-top:8px;padding:24px;border:1px solid #e5ebe3;border-radius:10px;background:#fff;color:var(--nt-muted);font-size:13px;text-align:center}
 .notifications-state.is-error{flex-direction:column;color:#873f34;background:#fffaf9}
 .notifications-state.is-error button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid #e1c7c1;border-radius:7px;background:#fff;color:#803d32;font:600 12px 'DM Sans',sans-serif;cursor:pointer}

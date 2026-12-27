@@ -48,11 +48,6 @@ export function getNotificationHref(notification) {
   const data = notification?.data && typeof notification.data === 'object'
     ? notification.data
     : {}
-  const explicitPath = data.href ?? data.url
-  if (typeof explicitPath === 'string' && explicitPath.startsWith('/') && !explicitPath.startsWith('//')) {
-    return explicitPath
-  }
-
   const groupId = data.groupId?._id ?? data.groupId?.id ?? data.groupId
   if (groupId && ['group_invitation', 'join_request', 'group_activity', 'call_invitation'].includes(notification?.type)) {
     return '/groups'
