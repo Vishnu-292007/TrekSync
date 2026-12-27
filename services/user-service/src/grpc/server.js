@@ -67,14 +67,18 @@ const startGrpcServer = () => {
   });
 
   const credentials = grpc.ServerCredentials.createSsl(
-    fs.readFileSync("/app/certs/ca.crt"),
+    fs.readFileSync(
+      process.env.GRPC_CA_PATH || "/app/certs/ca.crt",
+    ),
     [
       {
         cert_chain: fs.readFileSync(
-          "/app/certs/user-service/server.crt",
+          process.env.GRPC_SERVER_CERT_PATH ||
+            "/app/certs/user-service/server.crt",
         ),
         private_key: fs.readFileSync(
-          "/app/certs/user-service/server.key",
+          process.env.GRPC_SERVER_KEY_PATH ||
+            "/app/certs/user-service/server.key",
         ),
       },
     ],

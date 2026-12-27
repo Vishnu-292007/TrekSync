@@ -34,26 +34,26 @@ invitations, join requests and group-level permissions.
 
 ```text
 group-service/
-├── keys/
-│   └── public.pem
-├── requests/
-├── src/
-│   ├── config/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── services/
-│   ├── utils/
-│   ├── app.js
-│   └── server.js
-├── tests/
-├── .env.example
-├── .gitignore
-├── Dockerfile
-├── Dockerfile.dockerignore
-├── package.json
-└── README.md
+â”œâ”€â”€ keys/
+â”‚   â””â”€â”€ public.pem
+â”œâ”€â”€ requests/
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ config/
+â”‚   â”œâ”€â”€ controllers/
+â”‚   â”œâ”€â”€ middleware/
+â”‚   â”œâ”€â”€ models/
+â”‚   â”œâ”€â”€ routes/
+â”‚   â”œâ”€â”€ services/
+â”‚   â”œâ”€â”€ utils/
+â”‚   â”œâ”€â”€ app.js
+â”‚   â””â”€â”€ server.js
+â”œâ”€â”€ tests/
+â”œâ”€â”€ .env.example
+â”œâ”€â”€ .gitignore
+â”œâ”€â”€ Dockerfile
+â”œâ”€â”€ Dockerfile.dockerignore
+â”œâ”€â”€ package.json
+â””â”€â”€ README.md
 ```
 
 ## 5. Prerequisites
@@ -289,3 +289,60 @@ feature/group-service
 ```
 
 Changes should be reviewed before merging into develop.
+## 17. Development Verification - December 26, 2026
+
+### Verified Locally
+
+- Group Service HTTP server started on port 3002.
+- Group Service gRPC server bound to port 50052 using mTLS.
+- MongoDB 8 development container started successfully.
+- MongoDB connectivity verified.
+- GET /api/health returned HTTP 200.
+- React Vite proxy successfully forwarded requests to Group Service.
+- Protected endpoint returned HTTP 401 when the JWT was missing.
+- Group Service frontend committed on feature/group-service.
+
+### Frontend Features Implemented
+
+- My Groups
+- Create Group
+- Discover Public Groups
+- Group Details
+- Group Members
+- Invite User
+- Pending Invitations
+- Pending Join Requests
+- Group Settings
+- Member Removal
+- Member Role Management
+- Ownership Transfer
+
+### Pending Verification
+
+- Valid JWT login and authenticated group requests.
+- User Service gRPC integration.
+- Invitation and join-request end-to-end workflows.
+- Owner, admin and member permission tests.
+- Transaction-based operations with a MongoDB replica set.
+- Full APISIX gateway integration.
+
+### Local Development Notes
+
+An isolated MongoDB 8 development container is available on
+127.0.0.1:27018.
+
+The development database is currently standalone and does not
+provide transaction support.
+
+Group Service can run directly from the repository root using:
+
+npm run start --workspace=@treksync/group-service
+
+Required environment variables include MONGO_URI, PORT,
+GROUP_GRPC_PORT, GROUP_GRPC_CA_PATH,
+GROUP_GRPC_SERVER_CERT_PATH and GROUP_GRPC_SERVER_KEY_PATH.
+
+The User Service must be configured with compatible JWT signing
+keys and mTLS certificates before end-to-end testing.
+
+Do not commit private keys, access tokens or .env files.
