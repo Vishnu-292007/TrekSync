@@ -6,8 +6,12 @@ export default defineConfig({
 
   server: {
     proxy: {
+      "/api/v1": {
+        target: "http://localhost:9080",
+        changeOrigin: true,
+      },
       "/api/groups": {
-        target: "http://127.0.0.1:3002",
+        target: "http://localhost:9080",
         changeOrigin: true,
       },
     },

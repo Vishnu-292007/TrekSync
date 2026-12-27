@@ -11,6 +11,10 @@ import PendingJoinRequestsPage from "../features/groups/pages/PendingJoinRequest
 import PendingInvitationsPage from "../features/groups/pages/PendingInvitationsPage.jsx";
 import GroupSettingsPage from "../features/groups/pages/GroupSettingsPage.jsx";
 import GroupMembersPage from "../features/groups/pages/GroupMembersPage.jsx";
+import AuthPage from "../../../shared/auth/AuthPage.jsx";
+import RequireAuth from "../../../shared/auth/RequireAuth.jsx";
+
+const protectedElement = (element) => <RequireAuth>{element}</RequireAuth>;
 
 const router = createBrowserRouter([
   {
@@ -18,36 +22,44 @@ const router = createBrowserRouter([
     element: <App />,
   },
   {
+    path: "/login",
+    element: <AuthPage mode="login" homePath="/groups" />,
+  },
+  {
+    path: "/register",
+    element: <AuthPage mode="register" homePath="/groups" />,
+  },
+  {
     path: "/groups",
-    element: <GroupsPage />,
+    element: protectedElement(<GroupsPage />),
   },
   {
     path: "/groups/create",
-    element: <CreateGroupPage />,
+    element: protectedElement(<CreateGroupPage />),
   },
   {
     path: "/groups/discover",
-    element: <DiscoverPublicGroupsPage />,
+    element: protectedElement(<DiscoverPublicGroupsPage />),
   },
   {
     path: "/groups/invitations",
-    element: <PendingInvitationsPage />,
+    element: protectedElement(<PendingInvitationsPage />),
   },
   {
     path: "/groups/:groupId",
-    element: <GroupDetailsPage />,
+    element: protectedElement(<GroupDetailsPage />),
   },
   {
     path: "/groups/:groupId/join-requests",
-    element: <PendingJoinRequestsPage />,
+    element: protectedElement(<PendingJoinRequestsPage />),
   },
   {
     path: "/groups/:groupId/settings",
-    element: <GroupSettingsPage />,
+    element: protectedElement(<GroupSettingsPage />),
   },
   {
     path: "/groups/:groupId/members",
-    element: <GroupMembersPage />,
+    element: protectedElement(<GroupMembersPage />),
   },
 ]);
 
