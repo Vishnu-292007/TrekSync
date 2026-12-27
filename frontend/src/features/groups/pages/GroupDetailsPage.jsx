@@ -1,10 +1,9 @@
-
-import { useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
   ArrowLeft,
-  ArrowUpRight,
   ClipboardList,
   Compass,
   LockKeyhole,
@@ -16,29 +15,26 @@ import {
 import { getGroupById } from "../api/groups.api.js";
 import MemberList from "../components/MemberList.jsx";
 import InviteUserForm from "../components/InviteUserForm.jsx";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
 function GroupDetailsPage() {
   const { groupId } = useParams();
 
-  const [accessToken, setAccessToken] = useState("");
   const [group, setGroup] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function handleLoad(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setGroup(null);
+  const handleLoad = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setGroup(null);
+    }
 
     try {
-      const result = await getGroupById(
-        groupId,
-        accessToken.trim()
-      );
+      const result = await getGroupById(groupId);
 
       const payload =
         result?.data?.data ?? result?.data ?? result;
@@ -65,7 +61,13 @@ function GroupDetailsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [groupId]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) handleLoad(); });
+    return () => { active = false; };
+  }, [handleLoad]);
 
   const members = Array.isArray(group?.members)
     ? group.members
@@ -93,6 +95,7 @@ function GroupDetailsPage() {
           <ArrowLeft size={15} />
           All groups
         </Link>
+        <SignOutButton />
       </header>
 
       <main className="detail-main">
@@ -110,51 +113,9 @@ function GroupDetailsPage() {
               <em>crew together.</em>
             </h1>
 
-            <p>
-              Connect to the Group Service to view
-              this group and its members.
-            </p>
-
-            <form
-              className="detail-token-form"
-              onSubmit={handleLoad}
-            >
-              <label htmlFor="detail-token">
-                Access token
-              </label>
-
-              <input
-                id="detail-token"
-                type="password"
-                autoComplete="off"
-                value={accessToken}
-                onChange={(event) =>
-                  setAccessToken(event.target.value)
-                }
-                required
-              />
-
-              {error && (
-                <p
-                  className="notice notice-error"
-                  role="alert"
-                >
-                  {error}
-                </p>
-              )}
-
-              <button
-                className="button button-primary"
-                type="submit"
-                disabled={loading}
-              >
-                {loading
-                  ? "Loading group..."
-                  : "View group"}
-
-                <ArrowUpRight size={16} />
-              </button>
-            </form>
+            <p>{loading ? "Loading this groupâ€¦" : "The group could not be loaded."}</p>
+            {error && <p className="notice notice-error" role="alert">{error}</p>}
+            {!loading && <button className="button button-primary" type="button" onClick={() => handleLoad(true)}>Try again</button>}
           </section>
         ) : (
           <>

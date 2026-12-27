@@ -4,7 +4,7 @@ import { Users, UserPlus, LockKeyhole } from "lucide-react";
 
 import { sendJoinRequest } from "../api/groups.api.js";
 
-function DiscoverGroupCard({ group, accessToken }) {
+function DiscoverGroupCard({ group }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -27,10 +27,7 @@ function DiscoverGroupCard({ group, accessToken }) {
     setError("");
 
     try {
-      const result = await sendJoinRequest(
-        groupId,
-        accessToken.trim()
-      );
+      const result = await sendJoinRequest(groupId);
 
       setRequested(true);
       setMessage(
@@ -79,7 +76,7 @@ function DiscoverGroupCard({ group, accessToken }) {
         type="button"
         className="button button-primary"
         onClick={handleJoinRequest}
-        disabled={loading || requested || !accessToken.trim()}
+        disabled={loading || requested}
       >
         <UserPlus size={16} />
         {loading

@@ -1,9 +1,8 @@
-
-import { useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  ArrowRight,
   Compass,
   Mail,
   Plus,
@@ -13,6 +12,7 @@ import {
 
 import GroupCard from "../components/GroupCard.jsx";
 import { getMyGroups } from "../api/groups.api.js";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
@@ -36,24 +36,21 @@ function getGroupList(result) {
 }
 
 function GroupsPage() {
-  const [accessToken, setAccessToken] = useState("");
   const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   // Fetch groups belonging to the logged-in user
-  async function handleLoadGroups(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setLoaded(false);
+  const handleLoadGroups = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setLoaded(false);
+    }
 
     try {
-      const result = await getMyGroups(
-        accessToken.trim()
-      );
+      const result = await getMyGroups();
 
       const groupList = getGroupList(result);
 
@@ -76,7 +73,13 @@ function GroupsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) handleLoadGroups(); });
+    return () => { active = false; };
+  }, [handleLoadGroups]);
 
   return (
     <div className="groups-app">
@@ -99,6 +102,7 @@ function GroupsPage() {
         <span className="nav-context">
           YOUR TRAVEL COMMUNITY
         </span>
+        <SignOutButton />
       </header>
 
       <main className="groups-main">
@@ -127,24 +131,24 @@ function GroupsPage() {
                 className="button button-primary"
                 to="/groups/create"
               >
-                <Plus size={17} />
+                <Plus size={16} aria-hidden="true" />
                 Create a group
               </Link>
 
               <Link
-                className="button button-dark"
+                className="button button-secondary"
                 to="/groups/discover"
               >
-                <Search size={17} />
+                <Search size={16} aria-hidden="true" />
                 Discover groups
               </Link>
 
               <Link
-                className="button button-dark"
+                className="button button-outline"
                 to="/groups/invitations"
               >
-                <Mail size={17} />
-                My Invitations
+                <Mail size={16} aria-hidden="true" />
+                Invitations
               </Link>
             </div>
           </div>
@@ -189,55 +193,7 @@ function GroupsPage() {
             </span>
           </div>
 
-          {/* Development Authentication Form */}
-          {!loaded && (
-            <form
-              className="token-panel"
-              onSubmit={handleLoadGroups}
-            >
-              <div className="token-icon">
-                <Users size={19} />
-              </div>
-
-              <div className="token-copy">
-                <strong>Connect to your groups</strong>
-
-                <span>
-                  Enter your access token to see
-                  your travel circles.
-                </span>
-              </div>
-
-              <label className="token-input-wrap">
-                <span className="sr-only">
-                  Access token
-                </span>
-
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={accessToken}
-                  onChange={(event) =>
-                    setAccessToken(event.target.value)
-                  }
-                  placeholder="Access token"
-                  required
-                />
-              </label>
-
-              <button
-                className="button button-dark"
-                type="submit"
-                disabled={loading}
-              >
-                {loading
-                  ? "Loading..."
-                  : "Show my groups"}
-
-                <ArrowRight size={15} />
-              </button>
-            </form>
-          )}
+          {loading && <p className="notice" role="status">Loading your groupsâ€¦</p>}
 
           {/* Error Message */}
           {error && (
@@ -246,6 +202,7 @@ function GroupsPage() {
               role="alert"
             >
               {error}
+              <button className="button button-primary" type="button" onClick={() => handleLoadGroups(true)}>Try again</button>
             </div>
           )}
 

@@ -6,7 +6,6 @@ import { inviteUser } from "../api/groups.api.js";
 
 function InviteUserForm({ groupId }) {
   const [invitedUser, setInvitedUser] = useState("");
-  const [accessToken, setAccessToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -25,19 +24,10 @@ function InviteUserForm({ groupId }) {
       return;
     }
 
-    if (!accessToken.trim()) {
-      setError("Development access token is required.");
-      return;
-    }
-
     setLoading(true);
 
     try {
-      const result = await inviteUser(
-        groupId,
-        userId,
-        accessToken.trim()
-      );
+      const result = await inviteUser(groupId, userId);
 
       setMessage(
         result.message || "Invitation sent successfully."
@@ -94,25 +84,6 @@ function InviteUserForm({ groupId }) {
           Enter the 24-character ID of the user
           you want to invite.
         </div>
-
-        <label
-          className="field-label"
-          htmlFor="invite-access-token"
-        >
-          Development Access Token
-        </label>
-
-        <input
-          id="invite-access-token"
-          type="password"
-          autoComplete="off"
-          placeholder="Your development access token"
-          value={accessToken}
-          onChange={(event) =>
-            setAccessToken(event.target.value)
-          }
-          required
-        />
 
         {error && (
           <p
