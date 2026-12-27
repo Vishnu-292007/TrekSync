@@ -1,0 +1,15 @@
+﻿services:
+  mongodb:
+    image: mongo:8
+    container_name: treksync-group-dev-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27018:27017"
+    command:
+      - mongod
+      - --bind_ip_all
+    volumes:
+      - treksync_group_dev_data:/data/db
+
+volumes:
+  treksync_group_dev_data:
