@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schemas.treksync.invalid/events/group-notifications/v1/envelope.schema.json",
+  "title": "TrekSync Group Notification Event Envelope v1",
+  "type": "object",
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    },
+    "eventType": { "type": "string" },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "actorId": { "$ref": "#/definitions/objectId" },
+    "recipientId": { "$ref": "#/definitions/objectId" },
+    "recipientIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/objectId" }
+    },
+    "groupId": { "$ref": "#/definitions/objectId" }
+  },
+  "required": ["eventId", "eventType", "schemaVersion", "occurredAt", "actorId", "groupId"],
+  "oneOf": [
+    { "required": ["recipientId"], "not": { "required": ["recipientIds"] } },
+    { "required": ["recipientIds"], "not": { "required": ["recipientId"] } }
+  ],
+  "definitions": {
+    "objectId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{24}$"
+    }
+  }
+}

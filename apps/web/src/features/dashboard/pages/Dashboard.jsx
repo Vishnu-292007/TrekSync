@@ -206,8 +206,8 @@ function Dashboard() {
           </div>
 
           <div>
-            <strong>Share location</strong>
-            <span>Stay connected</span>
+            <strong>Explore locations</strong>
+            <span>Find places for your next trip</span>
           </div>
 
           <ArrowUpRight size={17} />
