@@ -109,15 +109,32 @@ function DashboardPage() {
       <section className="mt-12 grid gap-8 lg:grid-cols-2">
         <div className="border-t border-border pt-6">
           <div className="flex items-center gap-3">
-            <Map size={24} className="text-primary" aria-hidden="true" />
+            <Map
+              size={24}
+              className="text-primary"
+              aria-hidden="true"
+            />
 
-            <h2 className="text-xl">Upcoming trips</h2>
+            <h2 className="text-xl">My trips</h2>
           </div>
 
-          <p className="mt-4 text-charcoal/75">
-            Your upcoming journeys will appear here
-            once trip integration is available.
+          <p className="mt-4 leading-relaxed text-charcoal/75">
+            Explore your group journeys, organise trip
+            plans, schedule events and keep track of
+            shared expenses.
           </p>
+
+          <Link
+            to="/trips"
+            className="
+              mt-5 inline-flex items-center gap-2
+              font-semibold text-primary
+              hover:underline
+            "
+          >
+            View my trips
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
         </div>
 
         <div className="border-t border-border pt-6">

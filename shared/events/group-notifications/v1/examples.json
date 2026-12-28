@@ -1,0 +1,227 @@
+{
+  "valid": [
+    {
+      "schema": "group-invitation-created.schema.json",
+      "payload": {
+        "eventId": "11111111-1111-4111-8111-111111111111",
+        "eventType": "group.invitation.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:00:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "groupId": "cccccccccccccccccccccccc",
+        "invitationId": "dddddddddddddddddddddddd",
+        "status": "pending"
+      }
+    },
+    {
+      "schema": "group-invitation-responded.schema.json",
+      "payload": {
+        "eventId": "22222222-2222-4222-8222-222222222222",
+        "eventType": "group.invitation.responded",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:01:00.000Z",
+        "actorId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "recipientId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "groupId": "cccccccccccccccccccccccc",
+        "invitationId": "dddddddddddddddddddddddd",
+        "status": "accepted"
+      }
+    },
+    {
+      "schema": "join-request-created.schema.json",
+      "payload": {
+        "eventId": "33333333-3333-4333-8333-333333333333",
+        "eventType": "group.join_request.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:02:00.000Z",
+        "actorId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "recipientIds": ["aaaaaaaaaaaaaaaaaaaaaaaa", "ffffffffffffffffffffffff"],
+        "groupId": "cccccccccccccccccccccccc",
+        "joinRequestId": "121212121212121212121212",
+        "status": "pending"
+      }
+    },
+    {
+      "schema": "join-request-responded.schema.json",
+      "payload": {
+        "eventId": "44444444-4444-4444-8444-444444444444",
+        "eventType": "group.join_request.responded",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:03:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "groupId": "cccccccccccccccccccccccc",
+        "joinRequestId": "121212121212121212121212",
+        "status": "approved"
+      }
+    },
+    {
+      "schema": "member-joined.schema.json",
+      "payload": {
+        "eventId": "55555555-5555-4555-8555-555555555555",
+        "eventType": "group.member.joined",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:04:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientIds": ["bbbbbbbbbbbbbbbbbbbbbbbb", "ffffffffffffffffffffffff"],
+        "groupId": "cccccccccccccccccccccccc",
+        "memberId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "membershipSource": "join_request",
+        "sourceActivityId": "121212121212121212121212"
+      }
+    },
+    {
+      "schema": "member-removed.schema.json",
+      "payload": {
+        "eventId": "66666666-6666-4666-8666-666666666666",
+        "eventType": "group.member.removed",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:05:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientIds": ["eeeeeeeeeeeeeeeeeeeeeeee"],
+        "groupId": "cccccccccccccccccccccccc",
+        "memberId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "removedRole": "member"
+      }
+    },
+    {
+      "schema": "ownership-transferred.schema.json",
+      "payload": {
+        "eventId": "77777777-7777-4777-8777-777777777777",
+        "eventType": "group.ownership.transferred",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:06:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientIds": ["aaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbb"],
+        "groupId": "cccccccccccccccccccccccc",
+        "previousOwnerId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "newOwnerId": "bbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "schema": "group-invitation-created.schema.json",
+      "reason": "schemaVersion must be 1",
+      "payload": {
+        "eventId": "11111111-1111-4111-8111-111111111111",
+        "eventType": "group.invitation.created",
+        "schemaVersion": 2,
+        "occurredAt": "2026-12-27T10:00:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "groupId": "cccccccccccccccccccccccc",
+        "invitationId": "dddddddddddddddddddddddd",
+        "status": "pending"
+      }
+    },
+    {
+      "schema": "join-request-created.schema.json",
+      "reason": "recipientIds must not contain duplicate recipients",
+      "payload": {
+        "eventId": "33333333-3333-4333-8333-333333333333",
+        "eventType": "group.join_request.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:02:00.000Z",
+        "actorId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "recipientIds": ["aaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaa"],
+        "groupId": "cccccccccccccccccccccccc",
+        "joinRequestId": "121212121212121212121212",
+        "status": "pending"
+      }
+    },
+    {
+      "schema": "group-invitation-responded.schema.json",
+      "reason": "invitation response status must be accepted or rejected",
+      "payload": {
+        "eventId": "22222222-2222-4222-8222-222222222222",
+        "eventType": "group.invitation.responded",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:01:00.000Z",
+        "actorId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "recipientId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "groupId": "cccccccccccccccccccccccc",
+        "invitationId": "dddddddddddddddddddddddd",
+        "status": "pending"
+      }
+    },
+    {
+      "schema": "member-removed.schema.json",
+      "reason": "an event must use recipientId or recipientIds, not both",
+      "payload": {
+        "eventId": "66666666-6666-4666-8666-666666666666",
+        "eventType": "group.member.removed",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:05:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "recipientIds": ["eeeeeeeeeeeeeeeeeeeeeeee"],
+        "groupId": "cccccccccccccccccccccccc",
+        "memberId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "removedRole": "member"
+      }
+    },
+    {
+      "schema": "group-invitation-created.schema.json",
+      "reason": "eventId must be a UUID",
+      "payload": {
+        "eventId": "not-a-uuid",
+        "eventType": "group.invitation.created",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:00:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "groupId": "cccccccccccccccccccccccc",
+        "invitationId": "dddddddddddddddddddddddd",
+        "status": "pending"
+      }
+    },
+    {
+      "schema": "join-request-responded.schema.json",
+      "reason": "occurredAt must be a date-time with a time zone",
+      "payload": {
+        "eventId": "44444444-4444-4444-8444-444444444444",
+        "eventType": "group.join_request.responded",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:03:00",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "groupId": "cccccccccccccccccccccccc",
+        "joinRequestId": "121212121212121212121212",
+        "status": "approved"
+      }
+    },
+    {
+      "schema": "member-joined.schema.json",
+      "reason": "actorId must be a 24-character ObjectId",
+      "payload": {
+        "eventId": "55555555-5555-4555-8555-555555555555",
+        "eventType": "group.member.joined",
+        "schemaVersion": 1,
+        "occurredAt": "2026-12-27T10:04:00.000Z",
+        "actorId": "not-an-object-id",
+        "recipientIds": ["bbbbbbbbbbbbbbbbbbbbbbbb"],
+        "groupId": "cccccccccccccccccccccccc",
+        "memberId": "eeeeeeeeeeeeeeeeeeeeeeee",
+        "membershipSource": "join_request",
+        "sourceActivityId": "121212121212121212121212"
+      }
+    },
+    {
+      "schema": "group-invitation-created.schema.json",
+      "reason": "schemaVersion must be an integer",
+      "payload": {
+        "eventId": "11111111-1111-4111-8111-111111111111",
+        "eventType": "group.invitation.created",
+        "schemaVersion": 1.5,
+        "occurredAt": "2026-12-27T10:00:00.000Z",
+        "actorId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+        "recipientId": "bbbbbbbbbbbbbbbbbbbbbbbb",
+        "groupId": "cccccccccccccccccccccccc",
+        "invitationId": "dddddddddddddddddddddddd",
+        "status": "pending"
+      }
+    }
+  ]
+}

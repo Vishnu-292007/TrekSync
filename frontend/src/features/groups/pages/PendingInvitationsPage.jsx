@@ -1,5 +1,5 @@
-
-import { useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,30 +13,28 @@ import {
   getPendingInvitations,
   respondToInvitation,
 } from "../api/groups.api.js";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
 function PendingInvitationsPage() {
-  const [accessToken, setAccessToken] = useState("");
   const [invitations, setInvitations] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function loadInvitations(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setMessage("");
-    setLoaded(false);
+  const loadInvitations = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setMessage("");
+      setLoaded(false);
+    }
 
     try {
-      const result = await getPendingInvitations(
-        accessToken.trim()
-      );
+      const result = await getPendingInvitations();
 
       const items = result?.data;
 
@@ -58,7 +56,13 @@ function PendingInvitationsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) loadInvitations(); });
+    return () => { active = false; };
+  }, [loadInvitations]);
 
   async function handleResponse(invitationId, status) {
     if (processingId) return;
@@ -70,8 +74,7 @@ function PendingInvitationsPage() {
     try {
       const result = await respondToInvitation(
         invitationId,
-        status,
-        accessToken.trim()
+        status
       );
 
       setInvitations((previous) =>
@@ -111,6 +114,7 @@ function PendingInvitationsPage() {
           <ArrowLeft size={15} />
           My Groups
         </Link>
+        <SignOutButton />
       </header>
 
       <main className="groups-main">
@@ -127,52 +131,10 @@ function PendingInvitationsPage() {
             </div>
           </div>
 
-          <form
-            className="token-panel"
-            onSubmit={loadInvitations}
-          >
-            <div className="token-icon">
-              <Mail size={19} />
-            </div>
-
-            <div className="token-copy">
-              <strong>Load your invitations</strong>
-              <span>
-                Enter your development access token.
-              </span>
-            </div>
-
-            <label className="token-input-wrap">
-              <span className="sr-only">
-                Access token
-              </span>
-              <input
-                type="password"
-                autoComplete="off"
-                value={accessToken}
-                onChange={(event) =>
-                  setAccessToken(event.target.value)
-                }
-                placeholder="Access token"
-                required
-              />
-            </label>
-
-            <button
-              className="button button-dark"
-              type="submit"
-              disabled={loading || processingId !== null}
-            >
-              {loading
-                ? "Loading..."
-                : "Load Invitations"}
-            </button>
-          </form>
+          {loading && <p className="notice" role="status">Loading invitationsâ€¦</p>}
 
           {error && (
-            <p className="notice notice-error" role="alert">
-              {error}
-            </p>
+            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => loadInvitations(true)}>Try again</button></div>
           )}
 
           {message && (

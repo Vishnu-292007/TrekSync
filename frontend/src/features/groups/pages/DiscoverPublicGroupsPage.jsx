@@ -1,36 +1,33 @@
-import { useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   Compass,
   Search,
-  Users,
 } from "lucide-react";
 
 import DiscoverGroupCard from "../components/DiscoverGroupCard.jsx";
 import { getPublicGroups } from "../api/groups.api.js";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 import "../groups.css";
 
 function DiscoverPublicGroupsPage() {
-  const [accessToken, setAccessToken] = useState("");
   const [groups, setGroups] = useState([]);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleDiscover(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setLoaded(false);
-    setGroups([]);
+  const handleDiscover = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setLoaded(false);
+      setGroups([]);
+    }
 
     try {
-      const result = await getPublicGroups(
-        accessToken.trim()
-      );
+      const result = await getPublicGroups();
 
       const groupList = Array.isArray(result.data)
         ? result.data
@@ -53,7 +50,13 @@ function DiscoverPublicGroupsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) handleDiscover(); });
+    return () => { active = false; };
+  }, [handleDiscover]);
 
   const filteredGroups = groups.filter((group) => {
     const query = search.trim().toLowerCase();
@@ -82,6 +85,7 @@ function DiscoverPublicGroupsPage() {
           <ArrowLeft size={15} />
           My Groups
         </Link>
+        <SignOutButton />
       </header>
 
       <main className="groups-main">
@@ -121,53 +125,12 @@ function DiscoverPublicGroupsPage() {
             </div>
           </div>
 
-          <form
-            className="token-panel"
-            onSubmit={handleDiscover}
-          >
-            <div className="token-icon">
-              <Users size={19} />
-            </div>
-
-            <div className="token-copy">
-              <strong>Explore public groups</strong>
-              <span>
-                Connect using your development token.
-              </span>
-            </div>
-
-            <label className="token-input-wrap">
-              <span className="sr-only">
-                Access Token
-              </span>
-
-              <input
-                type="password"
-                autoComplete="off"
-                placeholder="Access token"
-                value={accessToken}
-                onChange={(event) =>
-                  setAccessToken(event.target.value)
-                }
-                required
-              />
-            </label>
-
-            <button
-              type="submit"
-              className="button button-dark"
-              disabled={loading}
-            >
-              {loading
-                ? "Discovering..."
-                : "Discover Groups"}
-            </button>
-          </form>
+          {loading && <p className="notice" role="status">Loading public groupsâ€¦</p>}
 
           {error && (
-            <p className="notice notice-error" role="alert">
-              {error}
-            </p>
+            <div className="notice notice-error" role="alert">
+              {error} <button className="button button-primary" type="button" onClick={() => handleDiscover(true)}>Try again</button>
+            </div>
           )}
 
           {loaded && (
@@ -212,7 +175,6 @@ function DiscoverPublicGroupsPage() {
                 <DiscoverGroupCard
                     key={group._id ?? group.id}
                     group={group}
-                    accessToken={accessToken}
                 />
               ))}
             </div>

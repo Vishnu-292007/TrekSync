@@ -11,6 +11,7 @@ import {
   Mountain,
   LayoutDashboard,
   UsersRound,
+  Map,
   UserRound,
   LogOut,
 } from "lucide-react";
@@ -28,6 +29,11 @@ const navigationItems = [
     label: "Groups",
     path: "/groups",
     icon: UsersRound,
+  },
+  {
+    label: "Trips",
+    path: "/trips",
+    icon: Map,
   },
   {
     label: "My profile",
@@ -97,6 +103,7 @@ function AppLayout() {
                   }
                 >
                   <Icon size={18} aria-hidden="true" />
+
                   {label}
                 </NavLink>
               )
@@ -109,6 +116,7 @@ function AppLayout() {
             onClick={handleLogout}
           >
             <LogOut size={18} aria-hidden="true" />
+
             Log out
           </Button>
         </nav>

@@ -1,7 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
+
+@theme {
+  --color-forest: #245c46;
+  --color-sage: #a8bda5;
+  --color-accent: #f2a65a;
+  --color-cream: #faf8f2;
+  --color-surface: #ffffff;
+  --color-ink: #26332d;
+  --color-muted: #778078;
+  --font-heading: 'Manrope', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+}
+
 :root {
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
-  color: #263b2e;
+  font-family: 'DM Sans', 'Segoe UI', Arial, sans-serif;
+  color: #26332d;
   background: #faf8f2;
   font-synthesis: none;
   text-rendering: optimizeLegibility;

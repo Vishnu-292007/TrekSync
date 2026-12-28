@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schemas.treksync.invalid/events/group-notifications/v1/group-invitation-responded.schema.json",
+  "title": "Group invitation responded v1",
+  "allOf": [
+    { "$ref": "./envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "group.invitation.responded" },
+        "recipientId": { "$ref": "./envelope.schema.json#/definitions/objectId" },
+        "invitationId": { "$ref": "./envelope.schema.json#/definitions/objectId" },
+        "status": { "enum": ["accepted", "rejected"] }
+      },
+      "required": ["recipientId", "invitationId", "status"]
+    }
+  ]
+}

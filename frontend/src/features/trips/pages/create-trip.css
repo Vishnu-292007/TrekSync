@@ -1,0 +1,172 @@
+
+.create-trip-page {
+  min-height: 100vh;
+  padding: 45px 20px;
+  background: #f8f7f1;
+  color: #263d32;
+}
+
+.create-trip-container {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.create-trip-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #526b59;
+  text-decoration: none;
+  font-weight: 600;
+  margin-bottom: 35px;
+}
+
+.create-trip-heading {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.create-trip-icon {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  background: #e3eadf;
+  color: #355c46;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 18px;
+}
+
+.create-trip-eyebrow {
+  color: #a76e3b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.create-trip-heading h1 {
+  font-size: 34px;
+  margin: 10px 0;
+}
+
+.create-trip-heading > p:last-child {
+  color: #788278;
+}
+
+.create-trip-form {
+  background: #fff;
+  padding: 35px;
+  border: 1px solid #e8e9df;
+  border-radius: 20px;
+  box-shadow: 0 12px 35px rgba(38, 61, 50, 0.06);
+}
+
+.create-trip-form h2 {
+  margin: 0 0 8px;
+  font-size: 23px;
+}
+
+.create-trip-subtitle {
+  color: #858c83;
+  margin-bottom: 25px;
+}
+
+.create-trip-form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 20px 0 9px;
+}
+
+.create-trip-form input,
+.create-trip-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid #dfe4da;
+  border-radius: 10px;
+  background: #fcfcfa;
+  color: #263d32;
+  font: inherit;
+  outline: none;
+}
+
+.create-trip-form input:focus,
+.create-trip-form textarea:focus {
+  border-color: #66866e;
+  box-shadow: 0 0 0 3px rgba(102, 134, 110, 0.12);
+}
+
+.create-trip-form textarea {
+  resize: vertical;
+}
+
+.create-trip-input-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.create-trip-input-icon svg {
+  position: absolute;
+  left: 13px;
+  color: #7d8c7c;
+  pointer-events: none;
+}
+
+.create-trip-input-icon input {
+  padding-left: 42px;
+}
+
+.create-trip-date-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.create-trip-error {
+  color: #bd3e36;
+  background: #fff0ee;
+  border-radius: 9px;
+  padding: 12px;
+  font-size: 14px;
+  margin-top: 20px;
+}
+
+.create-trip-submit {
+  width: 100%;
+  border: none;
+  border-radius: 11px;
+  padding: 15px;
+  margin-top: 25px;
+  background: #355c46;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.create-trip-submit:hover {
+  background: #274735;
+}
+
+.create-trip-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .create-trip-form {
+    padding: 23px 18px;
+  }
+
+  .create-trip-heading h1 {
+    font-size: 27px;
+  }
+
+  .create-trip-date-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

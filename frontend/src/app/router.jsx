@@ -14,6 +14,7 @@ function lazyPage(importPage) {
 }
 
 const router = createBrowserRouter([
+  // Public routes
   {
     path: "/",
     lazy: lazyPage(() => import("./App.jsx")),
@@ -30,12 +31,15 @@ const router = createBrowserRouter([
       import("../features/auth/pages/RegisterPage.jsx")
     ),
   },
+
+  // Protected routes
   {
     element: <ProtectedRoute />,
     children: [
       {
         element: <AppLayout />,
         children: [
+          // User routes
           {
             path: "/dashboard",
             lazy: lazyPage(() =>
@@ -48,6 +52,8 @@ const router = createBrowserRouter([
               import("../features/users/pages/ProfilePage.jsx")
             ),
           },
+
+          // Group routes
           {
             path: "/groups",
             lazy: lazyPage(() =>
@@ -94,6 +100,68 @@ const router = createBrowserRouter([
             path: "/groups/:groupId/members",
             lazy: lazyPage(() =>
               import("../features/groups/pages/GroupMembersPage.jsx")
+            ),
+          },
+
+          // Trip routes
+          {
+            path: "/trips",
+            lazy: lazyPage(() =>
+              import("../features/trips/pages/TripsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/:groupId/trips",
+            lazy: lazyPage(() =>
+              import("../features/trips/pages/TripsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/:groupId/trips/create",
+            lazy: lazyPage(() =>
+              import("../features/trips/pages/CreateTripPage.jsx")
+            ),
+          },
+          {
+            path: "/trips/:tripId",
+            lazy: lazyPage(() =>
+              import("../features/trips/pages/TripDetailsPage.jsx")
+            ),
+          },
+
+          // Event routes
+          {
+            path: "/trips/:tripId/events",
+            lazy: lazyPage(() =>
+              import("../features/events/pages/EventsPage.jsx")
+            ),
+          },
+          {
+            path: "/trips/:tripId/events/create",
+            lazy: lazyPage(() =>
+              import("../features/events/pages/CreateEventPage.jsx")
+            ),
+          },
+
+          // Expense routes
+          {
+            path: "/trips/:tripId/expenses",
+            lazy: lazyPage(() =>
+              import("../features/expenses/pages/ExpensesPage.jsx")
+            ),
+          },
+          {
+            path: "/trips/:tripId/expenses/create",
+            lazy: lazyPage(() =>
+              import("../features/expenses/pages/AddExpensePage.jsx")
+            ),
+          },
+
+          // Settlement route
+          {
+            path: "/trips/:tripId/settlement",
+            lazy: lazyPage(() =>
+              import("../features/expenses/pages/SettlementPage.jsx")
             ),
           },
         ],

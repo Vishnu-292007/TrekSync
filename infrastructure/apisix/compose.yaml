@@ -1,0 +1,14 @@
+name: treksync-apisix
+
+services:
+  apisix:
+    image: apache/apisix:3.21.0-debian
+    container_name: treksync-apisix
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9080:9080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./config.yaml:/usr/local/apisix/conf/config.yaml:ro
+      - ./apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro

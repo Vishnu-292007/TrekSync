@@ -4,11 +4,12 @@ import {
   markAsRead,
   markAllAsRead
 } from "../services/notification.service.js";
+import { notificationTypes } from "../models/notification.model.js";
 
 export async function fetchNotifications(req, res, next) {
   try {
-    const page = Number(req.query.page) || 1;
-    const limit = Number(req.query.limit) || 10;
+    const page = req.query.page === undefined ? 1 : Number(req.query.page);
+    const limit = req.query.limit === undefined ? 10 : Number(req.query.limit);
 
     if (
       !Number.isInteger(page) ||
@@ -23,7 +24,28 @@ export async function fetchNotifications(req, res, next) {
       });
     }
 
-    const result = await getNotifications(req.userId, page, limit);
+    const filters = {};
+    if (req.query.isRead !== undefined) {
+      if (req.query.isRead !== "true" && req.query.isRead !== "false") {
+        return res.status(400).json({
+          success: false,
+          message: "isRead must be true or false"
+        });
+      }
+      filters.isRead = req.query.isRead === "true";
+    }
+
+    if (req.query.type !== undefined) {
+      if (!notificationTypes.includes(req.query.type)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid notification type"
+        });
+      }
+      filters.type = req.query.type;
+    }
+
+    const result = await getNotifications(req.userId, page, limit, filters);
 
     return res.status(200).json({
       success: true,

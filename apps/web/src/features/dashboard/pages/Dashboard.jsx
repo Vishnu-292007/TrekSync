@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 
 import './Dashboard.css'
+import { useNotificationFeed } from '../../notifications/hooks/useNotifications'
+import NotificationItem from '../../notifications/components/NotificationItem'
 
 // Sample group information
 const groups = [
@@ -76,29 +78,10 @@ const activities = [
   }
 ]
 
-// Sample notifications
-const notifications = [
-  {
-    id: 1,
-    title: 'Group invitation',
-    description: 'You have a new travel group invitation.',
-    icon: UsersRound
-  },
-  {
-    id: 2,
-    title: 'Upcoming trip',
-    description: 'Check the details of your next adventure.',
-    icon: Compass
-  },
-  {
-    id: 3,
-    title: 'Travel reminder',
-    description: 'Your group has an upcoming activity.',
-    icon: CalendarDays
-  }
-]
-
 function Dashboard() {
+  const notificationQuery = useNotificationFeed(10)
+  const notifications = (notificationQuery.data?.pages?.[0]?.notifications ?? []).slice(0, 3)
+
   return (
     <div className="dashboard-page">
 
@@ -223,8 +206,8 @@ function Dashboard() {
           </div>
 
           <div>
-            <strong>Share location</strong>
-            <span>Stay connected</span>
+            <strong>Explore locations</strong>
+            <span>Find places for your next trip</span>
           </div>
 
           <ArrowUpRight size={17} />
@@ -421,30 +404,12 @@ function Dashboard() {
 
             <div className="notification-list">
 
-              {notifications.map((notification) => {
-
-                const Icon = notification.icon
-
-                return (
-                  <div
-                    className="notification-item"
-                    key={notification.id}
-                  >
-
-                    <div className="notification-icon">
-                      <Icon size={17} />
-                    </div>
-
-                    <div>
-                      <strong>{notification.title}</strong>
-                      <p>{notification.description}</p>
-                    </div>
-
-                    <span className="notification-unread"></span>
-
-                  </div>
-                )
-              })}
+              {notificationQuery.isPending && <p className="dashboard-notification-message">Loading notifications…</p>}
+              {notificationQuery.isError && <p className="dashboard-notification-message">Notifications are temporarily unavailable.</p>}
+              {notificationQuery.isSuccess && notifications.length === 0 && <p className="dashboard-notification-message">You’re all caught up.</p>}
+              {notifications.map((notification) => (
+                <NotificationItem key={notification._id} notification={notification} compact />
+              ))}
 
             </div>
 

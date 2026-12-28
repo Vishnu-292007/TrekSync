@@ -7,6 +7,9 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 
+import { AuthSessionProvider } from "../../shared/auth/AuthSession.jsx";
+import { registerAuthQueryClient } from "../../shared/auth/authCacheRegistry.js";
+
 import router from "./app/router.jsx";
 
 import "./styles/theme.css";
@@ -24,12 +27,16 @@ const queryClient = new QueryClient({
   },
 });
 
+registerAuthQueryClient(queryClient);
+
 ReactDOM.createRoot(
   document.getElementById("root")
 ).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <AuthSessionProvider>
+        <RouterProvider router={router} />
+      </AuthSessionProvider>
     </QueryClientProvider>
   </React.StrictMode>
 );

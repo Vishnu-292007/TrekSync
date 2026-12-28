@@ -1,42 +1,44 @@
-import { create } from "zustand";
+import { useAuthStore as useSharedAuthStore } from "../../../../../shared/auth/authStore.js";
 
 import {
   loginUser,
   registerUser,
-} from "../api/auth.api.js";
+} from "../../../../../shared/auth/auth.api.js";
 
-export const useAuthStore = create((set) => ({
-  user: null,
-  accessToken: null,
-  isAuthenticated: false,
+async function login(credentials) {
+  const response = await loginUser(credentials);
 
-  login: async (credentials) => {
-    const response = await loginUser(credentials);
+  const { user, token } = response ?? {};
 
-    const { user, token } = response.data;
+  if (!user || !token) {
+    throw new Error("Invalid authentication response.");
+  }
 
-    if (!user || !token) {
-      throw new Error("Invalid authentication response.");
-    }
+  useSharedAuthStore.getState().setSession({
+    user,
+    token,
+  });
 
-    set({
-      user,
-      accessToken: token,
-      isAuthenticated: true,
-    });
+  return user;
+}
 
-    return user;
-  },
+async function register(userData) {
+  return registerUser(userData);
+}
 
-  register: async (userData) => {
-    return registerUser(userData);
-  },
+function logout() {
+  useSharedAuthStore.getState().clearSession();
+}
 
-  logout: () => {
-    set({
-      user: null,
-      accessToken: null,
-      isAuthenticated: false,
-    });
-  },
-}));
+export function useAuthStore(selector) {
+  return useSharedAuthStore((state) =>
+    selector({
+      user: state.user,
+      accessToken: state.token,
+      isAuthenticated: Boolean(state.token),
+      login,
+      register,
+      logout,
+    })
+  );
+}

@@ -1,5 +1,5 @@
-
-import { useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -17,6 +17,7 @@ import {
   deleteGroup,
   leaveGroup,
 } from "../api/groups.api.js";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
@@ -24,7 +25,6 @@ function GroupSettingsPage() {
   const { groupId } = useParams();
   const navigate = useNavigate();
 
-  const [accessToken, setAccessToken] = useState("");
   const [group, setGroup] = useState(null);
   const [formData, setFormData] = useState({
     name: "",
@@ -33,7 +33,7 @@ function GroupSettingsPage() {
     maxMembers: 10,
   });
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [action, setAction] = useState("");
   const [error, setError] = useState("");
@@ -74,19 +74,16 @@ function GroupSettingsPage() {
     );
   }
 
-  async function handleLoad(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setMessage("");
-    setGroup(null);
+  const handleLoad = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setMessage("");
+      setGroup(null);
+    }
 
     try {
-      const result = await getGroupById(
-        groupId,
-        accessToken.trim()
-      );
+      const result = await getGroupById(groupId);
 
       const value = extractGroup(result);
 
@@ -99,7 +96,13 @@ function GroupSettingsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [groupId]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) handleLoad(); });
+    return () => { active = false; };
+  }, [handleLoad]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -121,7 +124,7 @@ function GroupSettingsPage() {
     const maxMembers = Number(formData.maxMembers);
 
     if (!name || name.length > 100) {
-      setError("Group name must be 1–100 characters.");
+      setError("Group name must be 1â€“100 characters.");
       return;
     }
 
@@ -149,16 +152,12 @@ function GroupSettingsPage() {
     setSaving(true);
 
     try {
-      const result = await updateGroup(
-        groupId,
-        {
+      const result = await updateGroup(groupId, {
           name,
           description,
           visibility: formData.visibility,
           maxMembers,
-        },
-        accessToken.trim()
-      );
+        });
 
       const updatedGroup = extractGroup(result);
 
@@ -187,7 +186,7 @@ function GroupSettingsPage() {
     setMessage("");
 
     try {
-      await leaveGroup(groupId, accessToken.trim());
+      await leaveGroup(groupId);
 
       navigate("/groups", { replace: true });
     } catch (err) {
@@ -211,7 +210,7 @@ function GroupSettingsPage() {
     setMessage("");
 
     try {
-      await deleteGroup(groupId, accessToken.trim());
+      await deleteGroup(groupId);
 
       navigate("/groups", { replace: true });
     } catch (err) {
@@ -244,6 +243,7 @@ function GroupSettingsPage() {
           <ArrowLeft size={15} />
           Back to group
         </Link>
+        <SignOutButton />
       </header>
 
       <main className="detail-main">
@@ -272,40 +272,15 @@ function GroupSettingsPage() {
             <Settings size={25} />
           </div>
 
-          <form
-            className="detail-token-form"
-            onSubmit={handleLoad}
-          >
-            <label htmlFor="settings-token">
-              Development Access Token
-            </label>
-
-            <input
-              id="settings-token"
-              type="password"
-              autoComplete="off"
-              value={accessToken}
-              onChange={(event) =>
-                setAccessToken(event.target.value)
-              }
-              placeholder="Enter your access token"
-              required
-            />
-
-            <button
-              type="submit"
-              className="button button-dark"
-              disabled={busy}
-            >
-              {loading ? "Loading..." : "Load Settings"}
-            </button>
-          </form>
+          {loading && <p className="notice" role="status">Loading group settingsâ€¦</p>}
 
           {error && (
             <p className="notice notice-error" role="alert">
               {error}
             </p>
           )}
+
+          {!group && !loading && <button type="button" className="button button-primary" onClick={() => handleLoad(true)}>Try again</button>}
 
           {message && (
             <p className="notice" role="status">

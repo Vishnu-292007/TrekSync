@@ -1,0 +1,42 @@
+routes:
+  - id: treksync-users
+    uri: /api/v1/users/*
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:3001": 1
+
+  - id: treksync-groups
+    uri: /api/groups/*
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:3002": 1
+
+  - id: treksync-groups-root
+    uri: /api/groups
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:3002": 1
+
+  - id: treksync-notifications-list
+    uri: /api/v1/notifications
+    methods:
+      - GET
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:5006": 1
+
+  - id: treksync-notifications-actions
+    uri: /api/v1/notifications/*
+    methods:
+      - GET
+      - PATCH
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:5006": 1
+
+#END
