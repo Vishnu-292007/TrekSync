@@ -1,53 +1,104 @@
-
 import { createBrowserRouter } from "react-router-dom";
 
-import App from "./App.jsx";
+import ProtectedRoute from "../features/auth/components/ProtectedRoute.jsx";
+import AppLayout from "../layouts/AppLayout.jsx";
 
-import GroupsPage from "../features/groups/pages/GroupsPage.jsx";
-import CreateGroupPage from "../features/groups/pages/CreateGroupPage.jsx";
-import GroupDetailsPage from "../features/groups/pages/GroupDetailsPage.jsx";
-import DiscoverPublicGroupsPage from "../features/groups/pages/DiscoverPublicGroupsPage.jsx";
-import PendingJoinRequestsPage from "../features/groups/pages/PendingJoinRequestsPage.jsx";
-import PendingInvitationsPage from "../features/groups/pages/PendingInvitationsPage.jsx";
-import GroupSettingsPage from "../features/groups/pages/GroupSettingsPage.jsx";
-import GroupMembersPage from "../features/groups/pages/GroupMembersPage.jsx";
+function lazyPage(importPage) {
+  return async () => {
+    const module = await importPage();
+
+    return {
+      Component: module.default,
+    };
+  };
+}
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <App />,
+    lazy: lazyPage(() => import("./App.jsx")),
   },
   {
-    path: "/groups",
-    element: <GroupsPage />,
+    path: "/login",
+    lazy: lazyPage(() =>
+      import("../features/auth/pages/LoginPage.jsx")
+    ),
   },
   {
-    path: "/groups/create",
-    element: <CreateGroupPage />,
+    path: "/register",
+    lazy: lazyPage(() =>
+      import("../features/auth/pages/RegisterPage.jsx")
+    ),
   },
   {
-    path: "/groups/discover",
-    element: <DiscoverPublicGroupsPage />,
-  },
-  {
-    path: "/groups/invitations",
-    element: <PendingInvitationsPage />,
-  },
-  {
-    path: "/groups/:groupId",
-    element: <GroupDetailsPage />,
-  },
-  {
-    path: "/groups/:groupId/join-requests",
-    element: <PendingJoinRequestsPage />,
-  },
-  {
-    path: "/groups/:groupId/settings",
-    element: <GroupSettingsPage />,
-  },
-  {
-    path: "/groups/:groupId/members",
-    element: <GroupMembersPage />,
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          {
+            path: "/dashboard",
+            lazy: lazyPage(() =>
+              import("../features/users/pages/DashboardPage.jsx")
+            ),
+          },
+          {
+            path: "/profile",
+            lazy: lazyPage(() =>
+              import("../features/users/pages/ProfilePage.jsx")
+            ),
+          },
+          {
+            path: "/groups",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/GroupsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/create",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/CreateGroupPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/discover",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/DiscoverPublicGroupsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/invitations",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/PendingInvitationsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/:groupId",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/GroupDetailsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/:groupId/join-requests",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/PendingJoinRequestsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/:groupId/settings",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/GroupSettingsPage.jsx")
+            ),
+          },
+          {
+            path: "/groups/:groupId/members",
+            lazy: lazyPage(() =>
+              import("../features/groups/pages/GroupMembersPage.jsx")
+            ),
+          },
+        ],
+      },
+    ],
   },
 ]);
 
