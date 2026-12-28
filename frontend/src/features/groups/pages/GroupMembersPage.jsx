@@ -1,11 +1,9 @@
 ﻿
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
-  ArrowLeft,
-  Compass,
-  Crown,
+  ArrowLeft,  Crown,
   RefreshCw,
   Shield,
   Trash2,
@@ -19,18 +17,22 @@ import {
   updateGroupMemberRole,
   transferGroupOwnership,
 } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { useAuthStore } from "../../../../../shared/auth/authStore.js";
+import { getGroupPermissions, getMemberActions } from "../group.utils.js";
 
 import "../groups.css";
 
 function GroupMembersPage() {
   const { groupId } = useParams();
+  const user = useAuthStore((state) => state.user);
 
   const [group, setGroup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const actionInFlight = useRef(false);
+  const refreshInFlight = useRef(false);
 
   function getError(err, fallback) {
     return (
@@ -65,6 +67,7 @@ function GroupMembersPage() {
         getError(err, "Unable to load members.")
       );
     } finally {
+      refreshInFlight.current = false;
       setLoading(false);
     }
   }, [fetchGroup]);
@@ -98,6 +101,8 @@ function GroupMembersPage() {
     );
 
     if (!confirmed) return;
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
 
     setActionId(memberId);
     setError("");
@@ -117,6 +122,7 @@ function GroupMembersPage() {
         getError(err, "Unable to remove member.")
       );
     } finally {
+      actionInFlight.current = false;
       setActionId("");
     }
   }
@@ -132,6 +138,8 @@ function GroupMembersPage() {
     );
 
     if (!confirmed) return;
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
 
     setActionId(memberId);
     setError("");
@@ -154,6 +162,7 @@ function GroupMembersPage() {
         getError(err, "Unable to change member role.")
       );
     } finally {
+      actionInFlight.current = false;
       setActionId("");
     }
   }
@@ -167,6 +176,8 @@ function GroupMembersPage() {
     );
 
     if (!confirmed) return;
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
 
     setActionId(newOwnerId);
     setError("");
@@ -188,41 +199,20 @@ function GroupMembersPage() {
         getError(err, "Unable to transfer ownership.")
       );
     } finally {
+      actionInFlight.current = false;
       setActionId("");
     }
   }
 
   const members = group?.members ?? [];
+  const userId = user?._id ?? user?.id ?? user?.userId;
+  const permissions = getGroupPermissions(group, userId);
   const busy = loading || Boolean(actionId);
 
   return (
     <div className="groups-app">
       {/* Header */}
-      <header className="groups-nav">
-        <Link
-          className="groups-brand"
-          to="/groups"
-        >
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-          <span>
-            TrekSync
-            <span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link
-          className="back-link"
-          to={`/groups/${groupId}`}
-        >
-          <ArrowLeft size={15} />
-          Back to group
-        </Link>
-        <SignOutButton />
-      </header>
-
-      <main className="detail-main">
+<div className="detail-main">
         {/* Page Heading */}
         <div className="detail-kicker">
           <Link to={`/groups/${groupId}`}>
@@ -252,7 +242,7 @@ function GroupMembersPage() {
           </div>
 
           {loading && <p className="notice" role="status">Loading group membersâ€¦</p>}
-          {!loading && <button type="button" className="button button-dark" onClick={handleRefresh} disabled={busy}><RefreshCw size={16} />Refresh</button>}
+          {!loading && <button type="button" className="button button-dark" onClick={handleRefresh} disabled={busy} aria-busy={loading}><RefreshCw size={16} />Refresh</button>}
 
           {/* Feedback */}
           {error && (
@@ -296,12 +286,7 @@ function GroupMembersPage() {
                 <h3>No members found</h3>
               </div>
             ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gap: "16px",
-                }}
-              >
+              <div className="member-management-list">
                 {members.map((member) => {
                   const memberId = String(
                     member.userId
@@ -312,21 +297,17 @@ function GroupMembersPage() {
 
                   const isAdmin =
                     member.role === "admin";
+                  const actions = getMemberActions(
+                    permissions.role,
+                    member.role,
+                    member.userId,
+                    userId,
+                  );
 
                   return (
-                    <article
-                      key={memberId}
-                      className="group-card"
-                    >
+                    <article key={memberId} className="group-card member-management-card">
                       {/* Member Info */}
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "12px",
-                          marginBottom: "12px",
-                        }}
-                      >
+                      <div className="member-management-person">
                         <span className="brand-mark">
                           {isOwner ? (
                             <Crown size={20} />
@@ -367,45 +348,46 @@ function GroupMembersPage() {
                       )}
 
                       {/* Actions */}
-                      {!isOwner && (
+                      {(actions.canChangeRole || actions.canTransferOwnership || actions.canRemove) && (
                         <div className="form-actions">
-                          <button
-                            type="button"
-                            className="button button-dark"
-                            disabled={busy}
-                            onClick={() =>
-                              handleRoleChange(member)
-                            }
-                          >
-                            <Shield size={16} />
-                            {isAdmin
-                              ? "Demote to Member"
-                              : "Promote to Admin"}
-                          </button>
+                          {actions.canChangeRole && (
+                            <button
+                              type="button"
+                              className="button button-dark"
+                              disabled={busy}
+                              aria-busy={actionId === memberId}
+                              onClick={() => handleRoleChange(member)}
+                            >
+                              <Shield size={16} />
+                              {isAdmin ? "Demote to Member" : "Promote to Admin"}
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            className="button button-dark"
-                            disabled={busy}
-                            onClick={() =>
-                              handleTransfer(member)
-                            }
-                          >
-                            <Crown size={16} />
-                            Transfer Ownership
-                          </button>
+                          {actions.canTransferOwnership && (
+                            <button
+                              type="button"
+                              className="button button-dark"
+                              disabled={busy}
+                              aria-busy={actionId === memberId}
+                              onClick={() => handleTransfer(member)}
+                            >
+                              <Crown size={16} />
+                              Transfer Ownership
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            className="button button-dark"
-                            disabled={busy}
-                            onClick={() =>
-                              handleRemove(member)
-                            }
-                          >
-                            <Trash2 size={16} />
-                            Remove Member
-                          </button>
+                          {actions.canRemove && (
+                            <button
+                              type="button"
+                              className="button button-danger"
+                              disabled={busy}
+                              aria-busy={actionId === memberId}
+                              onClick={() => handleRemove(member)}
+                            >
+                              <Trash2 size={16} />
+                              Remove Member
+                            </button>
+                          )}
                         </div>
                       )}
                     </article>
@@ -423,13 +405,8 @@ function GroupMembersPage() {
             </p>
           </section>
         )}
-      </main>
-
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-        <span>Go together. Go further.</span>
-      </footer>
-    </div>
+      </div>
+</div>
   );
 }
 

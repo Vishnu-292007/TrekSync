@@ -1,11 +1,6 @@
 ﻿
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  ArrowLeft,
-  Check,
-  Compass,
-  Mail,
+import { useCallback, useEffect, useRef, useState } from "react";
+import {  Check,  Mail,
   X,
 } from "lucide-react";
 
@@ -13,7 +8,7 @@ import {
   getPendingInvitations,
   respondToInvitation,
 } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { removeGroupRecord } from "../group.utils.js";
 
 import "../groups.css";
 
@@ -24,8 +19,12 @@ function PendingInvitationsPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const responseInFlight = useRef(false);
+  const requestInFlight = useRef(false);
 
   const loadInvitations = useCallback(async (retry = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (retry) {
       setLoading(true);
       setError("");
@@ -54,6 +53,7 @@ function PendingInvitationsPage() {
         "Unable to load invitations."
       );
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, []);
@@ -65,7 +65,8 @@ function PendingInvitationsPage() {
   }, [loadInvitations]);
 
   async function handleResponse(invitationId, status) {
-    if (processingId) return;
+    if (processingId || responseInFlight.current) return;
+    responseInFlight.current = true;
 
     setProcessingId(invitationId);
     setError("");
@@ -77,11 +78,7 @@ function PendingInvitationsPage() {
         status
       );
 
-      setInvitations((previous) =>
-        previous.filter(
-          (invitation) => invitation._id !== invitationId
-        )
-      );
+      setInvitations((previous) => removeGroupRecord(previous, invitationId));
 
       setMessage(
         result.message ||
@@ -94,30 +91,14 @@ function PendingInvitationsPage() {
         "Unable to respond to invitation."
       );
     } finally {
+      responseInFlight.current = false;
       setProcessingId(null);
     }
   }
 
   return (
     <div className="groups-app">
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups">
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-          <span>
-            TrekSync<span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link className="back-link" to="/groups">
-          <ArrowLeft size={15} />
-          My Groups
-        </Link>
-        <SignOutButton />
-      </header>
-
-      <main className="groups-main">
+<div className="groups-main">
         <section className="group-section">
           <div className="section-heading">
             <div>
@@ -134,7 +115,7 @@ function PendingInvitationsPage() {
           {loading && <p className="notice" role="status">Loading invitationsâ€¦</p>}
 
           {error && (
-            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => loadInvitations(true)}>Try again</button></div>
+            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => loadInvitations(true)} disabled={loading} aria-busy={loading}>Try again</button></div>
           )}
 
           {message && (
@@ -189,6 +170,7 @@ function PendingInvitationsPage() {
                       disabled={
                         processingId !== null || loading
                       }
+                      aria-busy={processingId === invitation._id}
                       onClick={() =>
                         handleResponse(
                           invitation._id,
@@ -206,6 +188,7 @@ function PendingInvitationsPage() {
                       disabled={
                         processingId !== null || loading
                       }
+                      aria-busy={processingId === invitation._id}
                       onClick={() =>
                         handleResponse(
                           invitation._id,
@@ -222,13 +205,8 @@ function PendingInvitationsPage() {
             </div>
           )}
         </section>
-      </main>
-
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-        <span>Go together. Go further.</span>
-      </footer>
-    </div>
+      </div>
+</div>
   );
 }
 

@@ -1,14 +1,13 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft,
   Compass,
   Search,
 } from "lucide-react";
 
 import DiscoverGroupCard from "../components/DiscoverGroupCard.jsx";
 import { getPublicGroups } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { filterPublicGroups, getGroupsFromResponse } from "../group.utils.js";
 import "../groups.css";
 
 function DiscoverPublicGroupsPage() {
@@ -17,8 +16,11 @@ function DiscoverPublicGroupsPage() {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const requestInFlight = useRef(false);
 
   const handleDiscover = useCallback(async (retry = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (retry) {
       setLoading(true);
       setError("");
@@ -29,9 +31,7 @@ function DiscoverPublicGroupsPage() {
     try {
       const result = await getPublicGroups();
 
-      const groupList = Array.isArray(result.data)
-        ? result.data
-        : result.data?.groups;
+      const groupList = getGroupsFromResponse(result);
 
       if (!Array.isArray(groupList)) {
         throw new Error(
@@ -48,6 +48,7 @@ function DiscoverPublicGroupsPage() {
         "Unable to discover public groups."
       );
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, []);
@@ -58,37 +59,11 @@ function DiscoverPublicGroupsPage() {
     return () => { active = false; };
   }, [handleDiscover]);
 
-  const filteredGroups = groups.filter((group) => {
-    const query = search.trim().toLowerCase();
-
-    return (
-      (group.name || "").toLowerCase().includes(query) ||
-      (group.description || "")
-        .toLowerCase()
-        .includes(query)
-    );
-  });
+  const filteredGroups = filterPublicGroups(groups, search);
 
   return (
     <div className="groups-app">
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups">
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-          <span>
-            TrekSync<span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link className="back-link" to="/groups">
-          <ArrowLeft size={15} />
-          My Groups
-        </Link>
-        <SignOutButton />
-      </header>
-
-      <main className="groups-main">
+<div className="groups-main">
         <section className="groups-hero">
           <div className="hero-copy">
             <span className="eyebrow">
@@ -129,7 +104,7 @@ function DiscoverPublicGroupsPage() {
 
           {error && (
             <div className="notice notice-error" role="alert">
-              {error} <button className="button button-primary" type="button" onClick={() => handleDiscover(true)}>Try again</button>
+              {error} <button className="button button-primary" type="button" onClick={() => handleDiscover(true)} disabled={loading} aria-busy={loading}>Try again</button>
             </div>
           )}
 
@@ -180,13 +155,8 @@ function DiscoverPublicGroupsPage() {
             </div>
           )}
         </section>
-      </main>
-
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-        <span>Go together. Go further.</span>
-      </footer>
-    </div>
+      </div>
+</div>
   );
 }
 

@@ -1,8 +1,8 @@
-﻿import { useState } from "react";
+﻿import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Compass, LockKeyhole, Users } from "lucide-react";
+import { LockKeyhole, Users } from "lucide-react";
 import { createGroup } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { getCreatedGroupDestination, validateGroupInput } from "../group.utils.js";
 import "../groups.css";
 
 function CreateGroupPage() {
@@ -15,6 +15,7 @@ function CreateGroupPage() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const submitting = useRef(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -25,28 +26,17 @@ function CreateGroupPage() {
     event.preventDefault();
     setError("");
 
-    const name = formData.name.trim();
-    const description = formData.description.trim();
-    const maxMembers = Number(formData.maxMembers);
-    if (!name || name.length > 70) {
-      setError("Enter a group name between 1 and 70 characters.");
+    const validation = validateGroupInput(formData);
+    if (validation.error) {
+      setError(validation.error);
       return;
     }
-    if (!description || description.length > 500) {
-      setError("Enter a description between 1 and 500 characters.");
-      return;
-    }
-    if (!Number.isInteger(maxMembers) || maxMembers < 1 || maxMembers > 500) {
-      setError("Choose a whole number between 1 and 500 travellers.");
-      return;
-    }
-
+    if (submitting.current) return;
+    submitting.current = true;
     setLoading(true);
     try {
-      const result = await createGroup({ ...formData, name, description, maxMembers });
-      const created = result?.data ?? result;
-      const id = created?._id ?? created?.id ?? created?.group?._id ?? created?.group?.id;
-      navigate(id ? `/groups/${id}` : "/groups", {
+      const result = await createGroup(validation.value);
+      navigate(getCreatedGroupDestination(result), {
         state: { groupCreated: true },
       });
     } catch (err) {
@@ -57,22 +47,14 @@ function CreateGroupPage() {
             : "Unable to connect to the Group Service."),
       );
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
 
   return (
     <div className="groups-app">
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups" aria-label="TrekSync groups home">
-          <span className="brand-mark"><Compass size={19} /></span>
-          <span>TrekSync<span className="brand-dot">.</span></span>
-        </Link>
-        <Link className="nav-back" to="/groups"><ArrowLeft size={15} /> All groups</Link>
-        <SignOutButton />
-      </header>
-
-      <main className="groups-main create-main">
+<div className="groups-main create-main">
         <div className="create-intro">
           <span className="eyebrow"><span className="eyebrow-dot" /> MAKE ROOM FOR ADVENTURE</span>
           <h1>Bring your<br /><em>people together.</em></h1>
@@ -102,7 +84,7 @@ function CreateGroupPage() {
             </div>
             <div>
               <label className="field-label" htmlFor="max-members">Group size limit</label>
-              <input id="max-members" name="maxMembers" type="number" min="1" max="500" step="1" value={formData.maxMembers} onChange={handleChange} required />
+              <input id="max-members" name="maxMembers" type="number" min="2" max="100" step="1" value={formData.maxMembers} onChange={handleChange} required />
             </div>
           </div>
 
@@ -112,15 +94,13 @@ function CreateGroupPage() {
           {error && <p className="notice notice-error" role="alert">{error}</p>}
           <div className="form-actions">
             <Link className="cancel-link" to="/groups">Cancel</Link>
-            <button className="button button-primary" type="submit" disabled={loading}>
+            <button className="button button-primary" type="submit" disabled={loading} aria-busy={loading}>
               {loading ? "Creating your groupâ€¦" : "Create group"}
             </button>
           </div>
         </form>
-      </main>
-
-      <footer className="groups-footer"><span>TREKSYNC</span><span>Go together. Go further.</span></footer>
-    </div>
+      </div>
+</div>
   );
 }
 

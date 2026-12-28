@@ -1,11 +1,7 @@
 ﻿
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  Check,
-  Compass,
-  Users,
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import {  Check,  Users,
   X,
 } from "lucide-react";
 
@@ -13,7 +9,7 @@ import {
   getPendingJoinRequests,
   respondToJoinRequest,
 } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { removeGroupRecord } from "../group.utils.js";
 
 import "../groups.css";
 
@@ -26,8 +22,12 @@ function PendingJoinRequestsPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const responseInFlight = useRef(false);
+  const requestInFlight = useRef(false);
 
   const handleLoadRequests = useCallback(async (retry = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (retry) {
       setLoading(true);
       setError("");
@@ -56,6 +56,7 @@ function PendingJoinRequestsPage() {
         "Unable to load pending requests."
       );
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, [groupId]);
@@ -67,7 +68,8 @@ function PendingJoinRequestsPage() {
   }, [handleLoadRequests]);
 
   async function handleRespond(requestId, status) {
-    if (processingId) return;
+    if (processingId || responseInFlight.current) return;
+    responseInFlight.current = true;
 
     setProcessingId(requestId);
     setError("");
@@ -80,11 +82,7 @@ function PendingJoinRequestsPage() {
         status
       );
 
-      setRequests((current) =>
-        current.filter(
-          (request) => request._id !== requestId
-        )
-      );
+      setRequests((current) => removeGroupRecord(current, requestId));
 
       setMessage(
         result.message ||
@@ -97,34 +95,14 @@ function PendingJoinRequestsPage() {
         "Unable to respond to join request."
       );
     } finally {
+      responseInFlight.current = false;
       setProcessingId(null);
     }
   }
 
   return (
     <div className="groups-app">
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups">
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-
-          <span>
-            TrekSync<span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link
-          className="back-link"
-          to={`/groups/${groupId}`}
-        >
-          <ArrowLeft size={15} />
-          Group Details
-        </Link>
-        <SignOutButton />
-      </header>
-
-      <main className="groups-main">
+<div className="groups-main">
         <section className="group-section">
           <div className="section-heading">
             <div>
@@ -144,7 +122,7 @@ function PendingJoinRequestsPage() {
           {loading && <p className="notice" role="status">Loading join requestsâ€¦</p>}
 
           {error && (
-            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => handleLoadRequests(true)}>Try again</button></div>
+            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => handleLoadRequests(true)} disabled={loading} aria-busy={loading}>Try again</button></div>
           )}
 
           {message && (
@@ -202,6 +180,7 @@ function PendingJoinRequestsPage() {
                         type="button"
                         className="button button-primary"
                         disabled={processingId !== null || loading}
+                        aria-busy={processingId === request._id}
                         onClick={() =>
                           handleRespond(
                             request._id,
@@ -219,6 +198,7 @@ function PendingJoinRequestsPage() {
                         type="button"
                         className="button button-dark"
                         disabled={processingId !== null || loading}
+                        aria-busy={processingId === request._id}
                         onClick={() =>
                           handleRespond(
                             request._id,
@@ -236,13 +216,8 @@ function PendingJoinRequestsPage() {
             </section>
           )}
         </section>
-      </main>
-
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-        <span>Go together. Go further.</span>
-      </footer>
-    </div>
+      </div>
+</div>
   );
 }
 

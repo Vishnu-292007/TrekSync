@@ -1,14 +1,15 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { UserPlus } from "lucide-react";
 
 import { inviteUser } from "../api/groups.api.js";
 
-function InviteUserForm({ groupId }) {
+function InviteUserForm({ groupId, onSuccess }) {
   const [invitedUser, setInvitedUser] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const submitting = useRef(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -24,6 +25,8 @@ function InviteUserForm({ groupId }) {
       return;
     }
 
+    if (submitting.current) return;
+    submitting.current = true;
     setLoading(true);
 
     try {
@@ -34,6 +37,7 @@ function InviteUserForm({ groupId }) {
       );
 
       setInvitedUser("");
+      onSuccess?.();
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -41,6 +45,7 @@ function InviteUserForm({ groupId }) {
         "Unable to send invitation."
       );
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -60,6 +65,7 @@ function InviteUserForm({ groupId }) {
       <form
         className="create-form"
         onSubmit={handleSubmit}
+        aria-busy={loading}
       >
         <label
           className="field-label"
@@ -105,6 +111,7 @@ function InviteUserForm({ groupId }) {
             type="submit"
             className="button button-primary"
             disabled={loading}
+            aria-busy={loading}
           >
             <UserPlus size={16} />
             {loading

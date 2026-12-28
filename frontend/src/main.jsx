@@ -11,6 +11,8 @@ import { AuthSessionProvider } from "../../shared/auth/AuthSession.jsx";
 import { registerAuthQueryClient } from "../../shared/auth/authCacheRegistry.js";
 
 import router from "./app/router.jsx";
+import "./index.css";
+import "./web-app.css";
 
 import "./styles/theme.css";
 
