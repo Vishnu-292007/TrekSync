@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const tripSchema = new mongoose.Schema({
@@ -28,6 +27,7 @@ const tripSchema = new mongoose.Schema({
     },
     status: {
         type: String,
+        enum: ["planned", "ongoing", "completed", "cancelled"],
         default: "planned"
     },
     createdAt: {
