@@ -1,11 +1,9 @@
 ﻿
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import {
-  ArrowLeft,
-  Compass,
-  LogOut,
+  ArrowLeft,  LogOut,
   Save,
   Settings,
   Trash2,
@@ -17,13 +15,15 @@ import {
   deleteGroup,
   leaveGroup,
 } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { useAuthStore } from "../../../../../shared/auth/authStore.js";
+import { getGroupPermissions, validateGroupInput } from "../group.utils.js";
 
 import "../groups.css";
 
 function GroupSettingsPage() {
   const { groupId } = useParams();
   const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
 
   const [group, setGroup] = useState(null);
   const [formData, setFormData] = useState({
@@ -38,6 +38,9 @@ function GroupSettingsPage() {
   const [action, setAction] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const requestInFlight = useRef(false);
+  const savingInFlight = useRef(false);
+  const actionInFlight = useRef(false);
 
   function extractGroup(result) {
     const payload =
@@ -75,6 +78,8 @@ function GroupSettingsPage() {
   }
 
   const handleLoad = useCallback(async (retry = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (retry) {
       setLoading(true);
       setError("");
@@ -94,6 +99,7 @@ function GroupSettingsPage() {
         getErrorMessage(err, "Unable to load group settings.")
       );
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, [groupId]);
@@ -115,33 +121,18 @@ function GroupSettingsPage() {
 
   async function handleUpdate(event) {
     event.preventDefault();
+    if (savingInFlight.current) return;
 
     setError("");
     setMessage("");
 
-    const name = formData.name.trim();
-    const description = formData.description.trim();
-    const maxMembers = Number(formData.maxMembers);
-
-    if (!name || name.length > 100) {
-      setError("Group name must be 1â€“100 characters.");
+    const validation = validateGroupInput(formData, { editing: true });
+    if (validation.error) {
+      setError(validation.error);
       return;
     }
 
-    if (description.length > 1000) {
-      setError("Description cannot exceed 1000 characters.");
-      return;
-    }
-
-    if (
-      !Number.isInteger(maxMembers) ||
-      maxMembers < 2 ||
-      maxMembers > 100
-    ) {
-      setError("Maximum members must be between 2 and 100.");
-      return;
-    }
-
+    const { name, description, maxMembers } = validation.value;
     if (maxMembers < (group.members?.length ?? 0)) {
       setError(
         "Maximum members cannot be lower than the current member count."
@@ -149,6 +140,7 @@ function GroupSettingsPage() {
       return;
     }
 
+    savingInFlight.current = true;
     setSaving(true);
 
     try {
@@ -170,17 +162,20 @@ function GroupSettingsPage() {
         getErrorMessage(err, "Unable to update group.")
       );
     } finally {
+      savingInFlight.current = false;
       setSaving(false);
     }
   }
 
   async function handleLeave() {
+    if (actionInFlight.current) return;
     const confirmed = window.confirm(
       "Are you sure you want to leave this group?"
     );
 
     if (!confirmed) return;
 
+    actionInFlight.current = true;
     setAction("leave");
     setError("");
     setMessage("");
@@ -194,17 +189,20 @@ function GroupSettingsPage() {
         getErrorMessage(err, "Unable to leave group.")
       );
     } finally {
+      actionInFlight.current = false;
       setAction("");
     }
   }
 
   async function handleDelete() {
+    if (actionInFlight.current) return;
     const confirmed = window.confirm(
       `Permanently delete "${group.name}"? This cannot be undone.`
     );
 
     if (!confirmed) return;
 
+    actionInFlight.current = true;
     setAction("delete");
     setError("");
     setMessage("");
@@ -218,35 +216,18 @@ function GroupSettingsPage() {
         getErrorMessage(err, "Unable to delete group.")
       );
     } finally {
+      actionInFlight.current = false;
       setAction("");
     }
   }
 
   const busy = loading || saving || Boolean(action);
+  const userId = user?._id ?? user?.id ?? user?.userId;
+  const permissions = getGroupPermissions(group, userId);
 
   return (
     <div className="groups-app">
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups">
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-          <span>
-            TrekSync<span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link
-          className="back-link"
-          to={`/groups/${groupId}`}
-        >
-          <ArrowLeft size={15} />
-          Back to group
-        </Link>
-        <SignOutButton />
-      </header>
-
-      <main className="detail-main">
+<div className="detail-main">
         <div className="detail-kicker">
           <Link to={`/groups/${groupId}`}>
             <ArrowLeft size={14} />
@@ -280,7 +261,7 @@ function GroupSettingsPage() {
             </p>
           )}
 
-          {!group && !loading && <button type="button" className="button button-primary" onClick={() => handleLoad(true)}>Try again</button>}
+          {!group && !loading && <button type="button" className="button button-primary" onClick={() => handleLoad(true)} disabled={loading} aria-busy={loading}>Try again</button>}
 
           {message && (
             <p className="notice" role="status">
@@ -289,7 +270,7 @@ function GroupSettingsPage() {
           )}
         </section>
 
-        {group && (
+          {group && (
           <>
             <section className="members-panel">
               <div className="section-heading">
@@ -297,13 +278,14 @@ function GroupSettingsPage() {
                   <span className="eyebrow">
                     GROUP INFORMATION
                   </span>
-                  <h2>Edit Group</h2>
+                  <h2>{permissions.isAdmin ? "Edit Group" : "Group Information"}</h2>
                 </div>
               </div>
 
-              <form
+              {permissions.isAdmin ? <form
                 className="create-form"
                 onSubmit={handleUpdate}
+                aria-busy={saving}
               >
                 <label
                   className="field-label"
@@ -389,6 +371,7 @@ function GroupSettingsPage() {
                     type="submit"
                     className="button button-primary"
                     disabled={busy}
+                    aria-busy={saving}
                   >
                     <Save size={16} />
                     {saving
@@ -396,10 +379,10 @@ function GroupSettingsPage() {
                       : "Save Changes"}
                   </button>
                 </div>
-              </form>
+              </form> : <p className="notice" role="status">Only group admins and the owner can update group information.</p>}
             </section>
 
-            <section className="members-panel">
+            {!permissions.isOwner && <section className="members-panel">
               <div className="section-heading">
                 <div>
                   <span className="eyebrow">
@@ -421,6 +404,7 @@ function GroupSettingsPage() {
                   className="button button-dark"
                   onClick={handleLeave}
                   disabled={busy}
+                  aria-busy={action === "leave"}
                 >
                   <LogOut size={16} />
                   {action === "leave"
@@ -428,9 +412,9 @@ function GroupSettingsPage() {
                     : "Leave Group"}
                 </button>
               </div>
-            </section>
+            </section>}
 
-            <section className="members-panel">
+            {permissions.isOwner && <section className="members-panel">
               <div className="section-heading">
                 <div>
                   <span className="eyebrow">
@@ -449,9 +433,10 @@ function GroupSettingsPage() {
               <div className="form-actions">
                 <button
                   type="button"
-                  className="button button-dark"
+                  className="button button-danger"
                   onClick={handleDelete}
                   disabled={busy}
+                  aria-busy={action === "delete"}
                 >
                   <Trash2 size={16} />
                   {action === "delete"
@@ -459,16 +444,11 @@ function GroupSettingsPage() {
                     : "Delete Group"}
                 </button>
               </div>
-            </section>
+            </section>}
           </>
         )}
-      </main>
-
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-        <span>Go together. Go further.</span>
-      </footer>
-    </div>
+      </div>
+</div>
   );
 }
 

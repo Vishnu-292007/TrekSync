@@ -1,5 +1,5 @@
 ﻿
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -12,37 +12,21 @@ import {
 
 import GroupCard from "../components/GroupCard.jsx";
 import { getMyGroups } from "../api/groups.api.js";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { getGroupsFromResponse } from "../group.utils.js";
 
 import "../groups.css";
-
-// Extract groups from the API response
-function getGroupList(result) {
-  const payload = result?.data ?? result;
-
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-
-  if (Array.isArray(payload?.groups)) {
-    return payload.groups;
-  }
-
-  if (Array.isArray(payload?.data)) {
-    return payload.data;
-  }
-
-  return null;
-}
 
 function GroupsPage() {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const requestInFlight = useRef(false);
 
   // Fetch groups belonging to the logged-in user
   const handleLoadGroups = useCallback(async (retry = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (retry) {
       setLoading(true);
       setError("");
@@ -52,7 +36,7 @@ function GroupsPage() {
     try {
       const result = await getMyGroups();
 
-      const groupList = getGroupList(result);
+      const groupList = getGroupsFromResponse(result);
 
       if (!groupList) {
         throw new Error(
@@ -71,6 +55,7 @@ function GroupsPage() {
           "Unable to load groups."
       );
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, []);
@@ -84,28 +69,7 @@ function GroupsPage() {
   return (
     <div className="groups-app">
       {/* Navigation */}
-      <header className="groups-nav">
-        <Link
-          className="groups-brand"
-          to="/groups"
-          aria-label="TrekSync groups home"
-        >
-          <span className="brand-mark">
-            <Compass size={20} strokeWidth={2.2} />
-          </span>
-
-          <span>
-            TrekSync<span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <span className="nav-context">
-          YOUR TRAVEL COMMUNITY
-        </span>
-        <SignOutButton />
-      </header>
-
-      <main className="groups-main">
+<div className="groups-main">
         {/* Hero Section */}
         <section className="groups-hero">
           <div className="hero-copy">
@@ -202,7 +166,7 @@ function GroupsPage() {
               role="alert"
             >
               {error}
-              <button className="button button-primary" type="button" onClick={() => handleLoadGroups(true)}>Try again</button>
+              <button className="button button-primary" type="button" onClick={() => handleLoadGroups(true)} disabled={loading} aria-busy={loading}>Try again</button>
             </div>
           )}
 
@@ -274,17 +238,10 @@ function GroupsPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
 
       {/* Footer */}
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-
-        <span>
-          Go together. Go further.
-        </span>
-      </footer>
-    </div>
+</div>
   );
 }
 

@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import NotificationBell from '../features/notifications/components/NotificationBell'
-import { useAuthStore } from '../../../../shared/auth/authStore.js'
+import { useAuthStore } from '../../../shared/auth/authStore.js'
 
 import './Header.css'
 

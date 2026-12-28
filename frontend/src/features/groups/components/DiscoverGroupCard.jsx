@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Users, UserPlus, LockKeyhole } from "lucide-react";
 
 import { sendJoinRequest } from "../api/groups.api.js";
@@ -9,6 +9,7 @@ function DiscoverGroupCard({ group }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [requested, setRequested] = useState(false);
+  const submitting = useRef(false);
 
   const groupId = group._id ?? group.id;
 
@@ -17,11 +18,13 @@ function DiscoverGroupCard({ group }) {
     : group.memberCount ?? 0;
 
   async function handleJoinRequest() {
+    if (submitting.current || loading || requested) return;
     if (!groupId) {
       setError("This group has an invalid ID.");
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
     setMessage("");
     setError("");
@@ -40,6 +43,7 @@ function DiscoverGroupCard({ group }) {
         "Unable to send join request."
       );
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -77,6 +81,7 @@ function DiscoverGroupCard({ group }) {
         className="button button-primary"
         onClick={handleJoinRequest}
         disabled={loading || requested}
+        aria-busy={loading}
       >
         <UserPlus size={16} />
         {loading

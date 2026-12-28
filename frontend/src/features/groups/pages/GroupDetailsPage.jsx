@@ -1,11 +1,10 @@
 ﻿
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
   ArrowLeft,
   ClipboardList,
-  Compass,
   LockKeyhole,
   Settings,
   UserCog,
@@ -15,18 +14,23 @@ import {
 import { getGroupById } from "../api/groups.api.js";
 import MemberList from "../components/MemberList.jsx";
 import InviteUserForm from "../components/InviteUserForm.jsx";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
+import { useAuthStore } from "../../../../../shared/auth/authStore.js";
+import { getGroupFromResponse, getGroupPermissions } from "../group.utils.js";
 
 import "../groups.css";
 
 function GroupDetailsPage() {
   const { groupId } = useParams();
+  const user = useAuthStore((state) => state.user);
 
   const [group, setGroup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestInFlight = useRef(false);
 
   const handleLoad = useCallback(async (retry = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (retry) {
       setLoading(true);
       setError("");
@@ -35,23 +39,7 @@ function GroupDetailsPage() {
 
     try {
       const result = await getGroupById(groupId);
-
-      const payload =
-        result?.data?.data ?? result?.data ?? result;
-
-      const loadedGroup = payload?.group ?? payload;
-
-      if (
-        !loadedGroup ||
-        typeof loadedGroup !== "object" ||
-        Array.isArray(loadedGroup)
-      ) {
-        throw new Error(
-          "The Group Service returned an unexpected response."
-        );
-      }
-
-      setGroup(loadedGroup);
+      setGroup(getGroupFromResponse(result));
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -59,6 +47,7 @@ function GroupDetailsPage() {
           "Unable to load this group."
       );
     } finally {
+      requestInFlight.current = false;
       setLoading(false);
     }
   }, [groupId]);
@@ -72,6 +61,8 @@ function GroupDetailsPage() {
   const members = Array.isArray(group?.members)
     ? group.members
     : [];
+  const userId = user?._id ?? user?.id ?? user?.userId;
+  const permissions = getGroupPermissions(group, userId);
 
   const isPrivate =
     String(group?.visibility).toLowerCase() === "private";
@@ -79,26 +70,7 @@ function GroupDetailsPage() {
   return (
     <div className="groups-app">
       {/* Navigation Header */}
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups">
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-
-          <span>
-            TrekSync
-            <span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link className="back-link" to="/groups">
-          <ArrowLeft size={15} />
-          All groups
-        </Link>
-        <SignOutButton />
-      </header>
-
-      <main className="detail-main">
+<div className="detail-main">
         {!group ? (
           /* Load Group Details */
           <section className="detail-gate">
@@ -115,7 +87,7 @@ function GroupDetailsPage() {
 
             <p>{loading ? "Loading this groupâ€¦" : "The group could not be loaded."}</p>
             {error && <p className="notice notice-error" role="alert">{error}</p>}
-            {!loading && <button className="button button-primary" type="button" onClick={() => handleLoad(true)}>Try again</button>}
+            {!loading && <button className="button button-primary" type="button" onClick={() => handleLoad(true)} disabled={loading} aria-busy={loading}>Try again</button>}
           </section>
         ) : (
           <>
@@ -188,13 +160,15 @@ function GroupDetailsPage() {
 
             {/* Group Management Navigation */}
             <div className="form-actions">
-              <Link
-                className="button button-dark"
-                to={`/groups/${groupId}/join-requests`}
-              >
-                <ClipboardList size={16} />
-                Manage Join Requests
-              </Link>
+              {permissions.isAdmin && (
+                <Link
+                  className="button button-dark"
+                  to={`/groups/${groupId}/join-requests`}
+                >
+                  <ClipboardList size={16} />
+                  Manage Join Requests
+                </Link>
+              )}
 
               <Link
                 className="button button-dark"
@@ -233,18 +207,15 @@ function GroupDetailsPage() {
             </section>
 
             {/* Invite User Form */}
-            <InviteUserForm groupId={groupId} />
+            {permissions.isAdmin && (
+              <InviteUserForm groupId={groupId} onSuccess={() => handleLoad()} />
+            )}
           </>
         )}
-      </main>
+      </div>
 
       {/* Footer */}
-      <footer className="groups-footer">
-        <span>TREKSYNC</span>
-
-        <span>Go together. Go further.</span>
-      </footer>
-    </div>
+</div>
   );
 }
 

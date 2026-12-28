@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev:web": "npm run dev --workspace=@treksync/web",
+    "dev:web": "npm run dev --workspace=frontend",
     "dev:admin": "npm run dev --workspace=@treksync/admin",
-    "build:web": "npm run build --workspace=@treksync/web",
+    "build:web": "npm run build --workspace=frontend",
     "build:admin": "npm run build --workspace=@treksync/admin",
     "lint": "npm run lint --workspaces --if-present"
   },
   "description": "TrekSync - Group-first trip planning platform",
   "workspaces": [
     "apps/*",
+    "frontend",
     "services/*"
   ]
 }
