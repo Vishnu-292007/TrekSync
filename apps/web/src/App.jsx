@@ -7,6 +7,12 @@ import {
 
 import MainLayout from './layouts/MainLayout'
 import Dashboard from './features/dashboard/pages/Dashboard'
+import NotificationsPage from './features/notifications/pages/NotificationsPage'
+import ExploreLocationsPage from './features/location/pages/ExploreLocationsPage'
+import LocationDetailsPage from './features/location/pages/LocationDetailsPage'
+import TripMapPage from './features/location/pages/TripMapPage'
+import AuthPage from '../../../shared/auth/AuthPage.jsx'
+import RequireAuth from '../../../shared/auth/RequireAuth.jsx'
 
 import './App.css'
 
@@ -23,7 +29,9 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<MainLayout />}>
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
+        <Route path="/" element={<RequireAuth><MainLayout /></RequireAuth>}>
 
           <Route
             index
@@ -45,15 +53,11 @@ function App() {
             element={<PlaceholderPage title="My Trips" />}
           />
 
-          <Route
-            path="location"
-            element={<PlaceholderPage title="Location Sharing" />}
-          />
+          <Route path="location" element={<ExploreLocationsPage />} />
+          <Route path="location/:locationId" element={<LocationDetailsPage />} />
+          <Route path="trips/:tripId/map" element={<TripMapPage />} />
 
-          <Route
-            path="notifications"
-            element={<PlaceholderPage title="Notifications" />}
-          />
+          <Route path="notifications" element={<NotificationsPage />} />
 
           <Route
             path="profile"

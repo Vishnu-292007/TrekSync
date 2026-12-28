@@ -1,17 +1,21 @@
 import mongoose from "mongoose";
 import Notification from "../models/notification.model.js";
 
-export async function getNotifications(userId, page = 1, limit = 10) {
+export async function getNotifications(userId, page = 1, limit = 10, filters = {}) {
   const skip = (page - 1) * limit;
+  const query = { recipientId: userId };
+
+  if (typeof filters.isRead === "boolean") query.isRead = filters.isRead;
+  if (filters.type) query.type = filters.type;
 
   const [notifications, total] = await Promise.all([
-    Notification.find({ recipientId: userId })
+    Notification.find(query)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
 
-    Notification.countDocuments({ recipientId: userId })
+    Notification.countDocuments(query)
   ]);
 
   return {
@@ -42,7 +46,8 @@ export async function markAsRead(userId, notificationId) {
   const notification = await Notification.findOneAndUpdate(
     {
       _id: notificationId,
-      recipientId: userId
+      recipientId: userId,
+      isRead: false
     },
     {
       $set: {
@@ -56,13 +61,20 @@ export async function markAsRead(userId, notificationId) {
     }
   );
 
-  if (!notification) {
+  if (notification) return notification;
+
+  const existingNotification = await Notification.findOne({
+    _id: notificationId,
+    recipientId: userId
+  });
+
+  if (!existingNotification) {
     const error = new Error("Notification not found");
     error.statusCode = 404;
     throw error;
   }
 
-  return notification;
+  return existingNotification;
 }
 
 export async function markAllAsRead(userId) {

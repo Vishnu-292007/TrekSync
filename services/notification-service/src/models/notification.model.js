@@ -1,5 +1,16 @@
 import mongoose from "mongoose";
 
+export const notificationTypes = [
+  "group_invitation",
+  "join_request",
+  "group_activity",
+  "trip_update",
+  "event_reminder",
+  "expense_update",
+  "settlement_update",
+  "call_invitation"
+];
+
 const notificationSchema = new mongoose.Schema(
   {
     recipientId: {
@@ -11,16 +22,7 @@ const notificationSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: [
-        "group_invitation",
-        "join_request",
-        "group_activity",
-        "trip_update",
-        "event_reminder",
-        "expense_update",
-        "settlement_update",
-        "call_invitation"
-      ]
+      enum: notificationTypes
     },
 
     title: {

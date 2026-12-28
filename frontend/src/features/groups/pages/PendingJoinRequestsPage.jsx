@@ -1,5 +1,5 @@
-
-import { useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,34 +13,31 @@ import {
   getPendingJoinRequests,
   respondToJoinRequest,
 } from "../api/groups.api.js";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
 function PendingJoinRequestsPage() {
   const { groupId } = useParams();
 
-  const [accessToken, setAccessToken] = useState("");
   const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function handleLoadRequests(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setMessage("");
-    setLoaded(false);
-    setRequests([]);
+  const handleLoadRequests = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setMessage("");
+      setLoaded(false);
+      setRequests([]);
+    }
 
     try {
-      const result = await getPendingJoinRequests(
-        groupId,
-        accessToken.trim()
-      );
+      const result = await getPendingJoinRequests(groupId);
 
       const requestList = Array.isArray(result.data)
         ? result.data
@@ -61,7 +58,13 @@ function PendingJoinRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [groupId]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) handleLoadRequests(); });
+    return () => { active = false; };
+  }, [handleLoadRequests]);
 
   async function handleRespond(requestId, status) {
     if (processingId) return;
@@ -74,8 +77,7 @@ function PendingJoinRequestsPage() {
       const result = await respondToJoinRequest(
         groupId,
         requestId,
-        status,
-        accessToken.trim()
+        status
       );
 
       setRequests((current) =>
@@ -119,6 +121,7 @@ function PendingJoinRequestsPage() {
           <ArrowLeft size={15} />
           Group Details
         </Link>
+        <SignOutButton />
       </header>
 
       <main className="groups-main">
@@ -138,52 +141,10 @@ function PendingJoinRequestsPage() {
             </div>
           </div>
 
-          <form
-            className="token-panel"
-            onSubmit={handleLoadRequests}
-          >
-            <div className="token-icon">
-              <Users size={19} />
-            </div>
-
-            <div className="token-copy">
-              <strong>Load pending requests</strong>
-              <span>
-                Owners and admins can review join
-                requests.
-              </span>
-            </div>
-
-            <label className="token-input-wrap">
-              <span className="sr-only">
-                Development Access Token
-              </span>
-
-              <input
-                type="password"
-                autoComplete="off"
-                value={accessToken}
-                onChange={(event) =>
-                  setAccessToken(event.target.value)
-                }
-                placeholder="Access token"
-                required
-              />
-            </label>
-
-            <button
-              className="button button-dark"
-              type="submit"
-              disabled={loading || processingId !== null}
-            >
-              {loading ? "Loading..." : "Load Requests"}
-            </button>
-          </form>
+          {loading && <p className="notice" role="status">Loading join requestsâ€¦</p>}
 
           {error && (
-            <p className="notice notice-error" role="alert">
-              {error}
-            </p>
+            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => handleLoadRequests(true)}>Try again</button></div>
           )}
 
           {message && (

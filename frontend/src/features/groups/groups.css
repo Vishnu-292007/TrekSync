@@ -7,6 +7,94 @@
 @media(min-width:761px) and (max-width:980px){.groups-main{width:calc(100% - 56px)}.groups-hero{padding:35px;gap:20px}.group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.token-panel{grid-template-columns:auto 1fr minmax(140px,190px)}.token-panel>.button{grid-column:2/-1;justify-self:end}.create-main{gap:35px}}
 @media(prefers-reduced-motion:reduce){.groups-app *{scroll-behavior:auto!important;transition:none!important}}
 
+/* Shared Group Service refinements */
+.groups-app{font-family:'DM Sans',sans-serif;color:#26332d;background:#faf8f2}
+.groups-app h1,.groups-app h2,.groups-app h3,.groups-brand,.groups-app strong{font-family:'Manrope',sans-serif}
+.groups-app :is(button,a,input,select,textarea){-webkit-tap-highlight-color:transparent}
+.groups-app :is(button,a,input,select,textarea):focus-visible{outline:3px solid #d98237;outline-offset:3px}
+.groups-app input:focus-visible,.groups-app select:focus-visible,.groups-app textarea:focus-visible{border-color:#245c46}
+.groups-app input[aria-invalid="true"],.groups-app select[aria-invalid="true"],.groups-app textarea[aria-invalid="true"]{border-color:#a33e32;box-shadow:0 0 0 3px #a33e321c}
+.groups-app button:disabled{opacity:.58;cursor:not-allowed;transform:none}
+.groups-app button:not(:disabled){transition:background-color .18s,border-color .18s,transform .18s}
+.groups-app .button-dark:hover:not(:disabled){background:#344a3c}
+.groups-app .form-actions{flex-wrap:wrap}
+.groups-app .notice{border-radius:4px}
+.groups-app .notice[role="status"]{border-left:3px solid #5a8464;color:#31553d;background:#f0f6ef}
+.groups-app .group-card p,.groups-app .group-card>p{overflow-wrap:anywhere}
+.groups-app .groups-nav{position:relative;z-index:2}
+.groups-app .groups-main{padding-bottom:20px}
+.groups-app .field-hint{line-height:1.45}
+.groups-app .group-card:focus-within,.groups-app .new-group-card:focus-visible{border-color:#789a7d}
+.groups-app .group-card:focus-within{transform:translateY(-1px)}
+.groups-app .empty-state :is(svg,.empty-icon){color:#245c46}
+.groups-app .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){
+  .groups-app .hero-actions{align-items:stretch;flex-wrap:wrap;gap:10px}
+  .groups-app .hero-actions .button{flex:1 1 155px}
+  .groups-app .section-heading h2{line-height:1.2}
+  .groups-app .form-actions{justify-content:flex-start;gap:10px}
+  .groups-app .form-actions .button{flex:1 1 145px}
+  .groups-app .detail-kicker{align-items:flex-start;gap:12px}
+  .groups-app .detail-kicker>span{text-align:right}
+  .groups-app .member-role{max-width:35%;text-align:right}
+}
+@media(min-width:761px) and (max-width:1100px){
+  .groups-app .hero-actions{flex-wrap:wrap;gap:10px}
+  .groups-app .groups-hero{min-height:340px}
+}
+
+/* Hero links use explicit anchor selectors so inherited link colours cannot
+   override their foreground colour on a filled background. */
+.groups-app .hero-actions{gap:10px;flex-wrap:wrap}
+.groups-app .hero-actions a.button{
+  min-height:44px;
+  padding:0 16px;
+  border:1px solid transparent;
+  border-radius:7px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  color:#194534;
+  font:700 13px/1.2 'DM Sans',sans-serif;
+  text-decoration:none;
+  white-space:nowrap;
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.groups-app .hero-actions a.button svg{width:16px;height:16px;flex:none}
+.groups-app .hero-actions a.button-primary,
+.groups-app .hero-actions a.button-primary:visited{
+  color:#fff;
+  background:#245c46;
+  border-color:#245c46;
+}
+.groups-app .hero-actions a.button-primary:hover{color:#fff;background:#194534;border-color:#194534}
+.groups-app .hero-actions a.button-secondary,
+.groups-app .hero-actions a.button-secondary:visited{
+  color:#194534;
+  background:#dfe9de;
+  border-color:#dfe9de;
+}
+.groups-app .hero-actions a.button-secondary:hover{color:#163c2b;background:#cbdcc9;border-color:#cbdcc9}
+.groups-app .hero-actions a.button-outline,
+.groups-app .hero-actions a.button-outline:visited{
+  color:#194534;
+  background:#fff;
+  border-color:#a9bba8;
+}
+.groups-app .hero-actions a.button-outline:hover{color:#163c2b;background:#f0f5ef;border-color:#6e8c72}
+.groups-app .hero-actions a.button:focus-visible{outline:3px solid #b65f1e;outline-offset:3px;box-shadow:0 0 0 2px #faf8f2}
+.groups-app .hero-actions a.button:active{transform:translateY(1px)}
+.groups-app .hero-actions a.button[aria-disabled="true"]{opacity:.58;pointer-events:none}
+@media(max-width:760px){
+  .groups-app .hero-actions{display:flex;gap:10px}
+  .groups-app .hero-actions a.button{flex:1 1 155px}
+}
+@media(max-width:480px){
+  .groups-app .hero-actions{flex-direction:column;align-items:stretch}
+  .groups-app .hero-actions a.button{width:100%;flex:0 0 44px}
+}
+
 /* Group detail page */
 .detail-main{width:min(1000px,calc(100% - 48px));min-height:calc(100vh - 150px);margin:0 auto;padding:36px 0 48px}
 .detail-kicker{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:#8c968d;font-size:10px;font-weight:800;letter-spacing:1.3px}

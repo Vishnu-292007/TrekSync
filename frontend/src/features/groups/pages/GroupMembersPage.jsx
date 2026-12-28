@@ -1,5 +1,5 @@
-
-import { useState } from "react";
+﻿
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
@@ -19,15 +19,15 @@ import {
   updateGroupMemberRole,
   transferGroupOwnership,
 } from "../api/groups.api.js";
+import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
 function GroupMembersPage() {
   const { groupId } = useParams();
 
-  const [accessToken, setAccessToken] = useState("");
   const [group, setGroup] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -40,46 +40,26 @@ function GroupMembersPage() {
     );
   }
 
-  function extractGroup(result) {
-    const payload =
-      result?.data?.data ?? result?.data ?? result;
-
+  const fetchGroup = useCallback(async () => {
+    const result = await getGroupById(groupId);
+    const payload = result?.data?.data ?? result?.data ?? result;
     const value = payload?.group ?? payload;
+    if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.members)) {
+      throw new Error("Unexpected Group Service response.");
+    }
+    setGroup(value);
+  }, [groupId]);
 
-    if (
-      !value ||
-      typeof value !== "object" ||
-      Array.isArray(value) ||
-      !Array.isArray(value.members)
-    ) {
-      throw new Error(
-        "Unexpected Group Service response."
-      );
+  const handleLoad = useCallback(async (retry = false) => {
+    if (retry) {
+      setLoading(true);
+      setError("");
+      setMessage("");
+      setGroup(null);
     }
 
-    return value;
-  }
-
-  async function fetchGroup(token) {
-    const result = await getGroupById(
-      groupId,
-      token
-    );
-
-    const value = extractGroup(result);
-    setGroup(value);
-  }
-
-  async function handleLoad(event) {
-    event.preventDefault();
-
-    setLoading(true);
-    setError("");
-    setMessage("");
-    setGroup(null);
-
     try {
-      await fetchGroup(accessToken.trim());
+      await fetchGroup();
     } catch (err) {
       setError(
         getError(err, "Unable to load members.")
@@ -87,7 +67,13 @@ function GroupMembersPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [fetchGroup]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => { if (active) handleLoad(); });
+    return () => { active = false; };
+  }, [handleLoad]);
 
   async function handleRefresh() {
     setLoading(true);
@@ -95,7 +81,7 @@ function GroupMembersPage() {
     setMessage("");
 
     try {
-      await fetchGroup(accessToken.trim());
+      await fetchGroup();
     } catch (err) {
       setError(
         getError(err, "Unable to refresh members.")
@@ -120,11 +106,10 @@ function GroupMembersPage() {
     try {
       await removeGroupMember(
         groupId,
-        memberId,
-        accessToken.trim()
+        memberId
       );
 
-      await fetchGroup(accessToken.trim());
+      await fetchGroup();
 
       setMessage("Member removed successfully.");
     } catch (err) {
@@ -156,11 +141,10 @@ function GroupMembersPage() {
       await updateGroupMemberRole(
         groupId,
         memberId,
-        newRole,
-        accessToken.trim()
+        newRole
       );
 
-      await fetchGroup(accessToken.trim());
+      await fetchGroup();
 
       setMessage(
         `Member role changed to ${newRole}.`
@@ -191,11 +175,10 @@ function GroupMembersPage() {
     try {
       await transferGroupOwnership(
         groupId,
-        newOwnerId,
-        accessToken.trim()
+        newOwnerId
       );
 
-      await fetchGroup(accessToken.trim());
+      await fetchGroup();
 
       setMessage(
         "Group ownership transferred successfully."
@@ -236,6 +219,7 @@ function GroupMembersPage() {
           <ArrowLeft size={15} />
           Back to group
         </Link>
+        <SignOutButton />
       </header>
 
       <main className="detail-main">
@@ -267,55 +251,8 @@ function GroupMembersPage() {
             <Users size={25} />
           </div>
 
-          {/* Authentication */}
-          <form
-            className="detail-token-form"
-            onSubmit={handleLoad}
-          >
-            <label htmlFor="members-token">
-              Development Access Token
-            </label>
-
-            <input
-              id="members-token"
-              type="password"
-              autoComplete="off"
-              value={accessToken}
-              onChange={(event) => {
-                setAccessToken(event.target.value);
-                setGroup(null);
-                setError("");
-                setMessage("");
-              }}
-              placeholder="Enter your access token"
-              required
-            />
-
-            <div className="form-actions">
-              <button
-                className="button button-primary"
-                type="submit"
-                disabled={busy}
-              >
-                <Users size={16} />
-                {loading
-                  ? "Loading..."
-                  : "Load Members"}
-              </button>
-
-              {group && (
-                <button
-                  type="button"
-                  className="button button-dark"
-                  onClick={handleRefresh}
-                  disabled={busy}
-                >
-                  <RefreshCw size={16} />
-                  Refresh
-                </button>
-              )}
-            </div>
-          </form>
+          {loading && <p className="notice" role="status">Loading group membersâ€¦</p>}
+          {!loading && <button type="button" className="button button-dark" onClick={handleRefresh} disabled={busy}><RefreshCw size={16} />Refresh</button>}
 
           {/* Feedback */}
           {error && (
