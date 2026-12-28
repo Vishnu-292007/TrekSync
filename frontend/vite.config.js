@@ -6,16 +6,20 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
 
   resolve: {
-    dedupe: ["react", "react-dom"],
+    dedupe: [
+      "react",
+      "react-dom",
+      "react-router-dom",
+      "axios",
+      "zustand",
+      "lucide-react",
+      "@tanstack/react-query",
+    ],
   },
 
   server: {
     proxy: {
-      "/api/v1": {
-        target: "http://localhost:9080",
-        changeOrigin: true,
-      },
-      "/api/groups": {
+      "/api": {
         target: "http://localhost:9080",
         changeOrigin: true,
       },

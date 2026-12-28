@@ -1,20 +1,30 @@
-
-import { Link } from "react-router-dom";
+import LandingHeader from "../components/landing/LandingHeader.jsx";
+import LandingHero from "../components/landing/LandingHero.jsx";
+import FeaturedDestinations from "../components/landing/FeaturedDestinations.jsx";
+import HowItWorks from "../components/landing/HowItWorks.jsx";
+import GroupCollaboration from "../components/landing/GroupCollaboration.jsx";
+import CommunitySection from "../components/landing/CommunitySection.jsx";
+import LandingFooter from "../components/landing/LandingFooter.jsx";
 
 function App() {
   return (
-    <main style={{ padding: "48px" }}>
-      <h1>Welcome to TrekSync</h1>
+    <div className="min-h-dvh bg-cream">
+      <LandingHeader />
 
-      <p>
-        Plan trips, explore destinations, and
-        connect with travellers.
-      </p>
+      <main>
+        <LandingHero />
 
-      <Link to="/groups">
-        Explore Travel Groups
-      </Link>
-    </main>
+        <FeaturedDestinations />
+
+        <HowItWorks />
+
+        <GroupCollaboration />
+
+        <CommunitySection />
+      </main>
+
+      <LandingFooter />
+    </div>
   );
 }
 

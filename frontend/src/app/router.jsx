@@ -1,63 +1,134 @@
-import EventsPage from "../features/events/pages/EventsPage.jsx";
-import AddExpensePage from "../features/expenses/pages/AddExpensePage.jsx";
-import SettlementPage from "../features/expenses/pages/SettlementPage.jsx";
-import ExpensesPage from "../features/expenses/pages/ExpensesPage.jsx";
-import CreateEventPage from "../features/events/pages/CreateEventPage.jsx";
-import TripsPage from "../features/trips/pages/TripsPage.jsx";
 import { createBrowserRouter } from "react-router-dom";
-import CreateTripPage from "../features/trips/pages/CreateTripPage.jsx";
-import App from "./App.jsx";
-import TripDetailsPage from "../features/trips/pages/TripDetailsPage.jsx";
-import GroupsPage from "../features/groups/pages/GroupsPage.jsx";
-import CreateGroupPage from "../features/groups/pages/CreateGroupPage.jsx";
-import GroupDetailsPage from "../features/groups/pages/GroupDetailsPage.jsx";
-import DiscoverPublicGroupsPage from "../features/groups/pages/DiscoverPublicGroupsPage.jsx";
-import PendingJoinRequestsPage from "../features/groups/pages/PendingJoinRequestsPage.jsx";
-import PendingInvitationsPage from "../features/groups/pages/PendingInvitationsPage.jsx";
-import GroupSettingsPage from "../features/groups/pages/GroupSettingsPage.jsx";
-import GroupMembersPage from "../features/groups/pages/GroupMembersPage.jsx";
-import AuthPage from "../../../shared/auth/AuthPage.jsx";
-import RequireAuth from "../../../shared/auth/RequireAuth.jsx";
-import MainLayout from "../layouts/MainLayout.jsx";
-import Dashboard from "../features/dashboard/pages/Dashboard.jsx";
-import NotificationsPage from "../features/notifications/pages/NotificationsPage.jsx";
-import ExploreLocationsPage from "../features/location/pages/ExploreLocationsPage.jsx";
-import LocationDetailsPage from "../features/location/pages/LocationDetailsPage.jsx";
-import TripMapPage from "../features/location/pages/TripMapPage.jsx";
 
-const protectedElement = (element) => <RequireAuth>{element}</RequireAuth>;
+import ProtectedRoute from "../features/auth/components/ProtectedRoute.jsx";
+import MainLayout from "../layouts/MainLayout.jsx";
+
+function lazyPage(importPage) {
+  return async () => {
+    const module = await importPage();
+    return { Component: module.default };
+  };
+}
 
 const router = createBrowserRouter([
-  { path: "/trips/:tripId/settlement", element: <SettlementPage /> },
-  { path: "/trips/:tripId/expenses/create", element: <AddExpensePage /> },
-  { path: "/trips/:tripId/expenses", element: <ExpensesPage /> },
-  { path: "/trips/:tripId/events/create", element: <CreateEventPage /> },
-  { path: "/trips/:tripId/events", element: <EventsPage /> },
-  { path: "/trips/:tripId", element: <TripDetailsPage /> },
-  { path: "/groups/:groupId/trips/create", element: <CreateTripPage /> },
-  { path: "/trips", element: <TripsPage /> },
-  { path: "/", element: <App /> },
   {
     path: "/",
-    element: protectedElement(<MainLayout />),
+    lazy: lazyPage(() => import("./App.jsx")),
+  },
+  {
+    path: "/login",
+    lazy: lazyPage(() => import("../features/auth/pages/LoginPage.jsx")),
+  },
+  {
+    path: "/register",
+    lazy: lazyPage(() => import("../features/auth/pages/RegisterPage.jsx")),
+  },
+  {
+    element: <ProtectedRoute />,
     children: [
-      { path: "dashboard", element: <Dashboard /> },
-      { path: "groups", element: <GroupsPage /> },
-      { path: "groups/create", element: <CreateGroupPage /> },
-      { path: "groups/discover", element: <DiscoverPublicGroupsPage /> },
-      { path: "groups/invitations", element: <PendingInvitationsPage /> },
-      { path: "groups/:groupId", element: <GroupDetailsPage /> },
-      { path: "groups/:groupId/join-requests", element: <PendingJoinRequestsPage /> },
-      { path: "groups/:groupId/members", element: <GroupMembersPage /> },
-      { path: "groups/:groupId/settings", element: <GroupSettingsPage /> },
-      { path: "notifications", element: <NotificationsPage /> },
-      { path: "location", element: <ExploreLocationsPage /> },
-      { path: "location/:locationId", element: <LocationDetailsPage /> },
-      { path: "trips/:tripId/map", element: <TripMapPage /> },
+      {
+        element: <MainLayout />,
+        children: [
+          {
+            path: "/dashboard",
+            lazy: lazyPage(() => import("../features/users/pages/DashboardPage.jsx")),
+          },
+          {
+            path: "/profile",
+            lazy: lazyPage(() => import("../features/users/pages/ProfilePage.jsx")),
+          },
+
+          // Group routes
+          {
+            path: "/groups",
+            lazy: lazyPage(() => import("../features/groups/pages/GroupsPage.jsx")),
+          },
+          {
+            path: "/groups/create",
+            lazy: lazyPage(() => import("../features/groups/pages/CreateGroupPage.jsx")),
+          },
+          {
+            path: "/groups/discover",
+            lazy: lazyPage(() => import("../features/groups/pages/DiscoverPublicGroupsPage.jsx")),
+          },
+          {
+            path: "/groups/invitations",
+            lazy: lazyPage(() => import("../features/groups/pages/PendingInvitationsPage.jsx")),
+          },
+          {
+            path: "/groups/:groupId",
+            lazy: lazyPage(() => import("../features/groups/pages/GroupDetailsPage.jsx")),
+          },
+          {
+            path: "/groups/:groupId/join-requests",
+            lazy: lazyPage(() => import("../features/groups/pages/PendingJoinRequestsPage.jsx")),
+          },
+          {
+            path: "/groups/:groupId/members",
+            lazy: lazyPage(() => import("../features/groups/pages/GroupMembersPage.jsx")),
+          },
+          {
+            path: "/groups/:groupId/settings",
+            lazy: lazyPage(() => import("../features/groups/pages/GroupSettingsPage.jsx")),
+          },
+
+          // Trip, event, expense, location and notification routes
+          {
+            path: "/trips",
+            lazy: lazyPage(() => import("../features/trips/pages/TripsPage.jsx")),
+          },
+          {
+            path: "/groups/:groupId/trips",
+            lazy: lazyPage(() => import("../features/trips/pages/TripsPage.jsx")),
+          },
+          {
+            path: "/groups/:groupId/trips/create",
+            lazy: lazyPage(() => import("../features/trips/pages/CreateTripPage.jsx")),
+          },
+          {
+            path: "/trips/:tripId",
+            lazy: lazyPage(() => import("../features/trips/pages/TripDetailsPage.jsx")),
+          },
+          {
+            path: "/trips/:tripId/events",
+            lazy: lazyPage(() => import("../features/events/pages/EventsPage.jsx")),
+          },
+          {
+            path: "/trips/:tripId/events/create",
+            lazy: lazyPage(() => import("../features/events/pages/CreateEventPage.jsx")),
+          },
+          {
+            path: "/trips/:tripId/expenses",
+            lazy: lazyPage(() => import("../features/expenses/pages/ExpensesPage.jsx")),
+          },
+          {
+            path: "/trips/:tripId/expenses/create",
+            lazy: lazyPage(() => import("../features/expenses/pages/AddExpensePage.jsx")),
+          },
+          {
+            path: "/trips/:tripId/settlement",
+            lazy: lazyPage(() => import("../features/expenses/pages/SettlementPage.jsx")),
+          },
+          {
+            path: "/trips/:tripId/map",
+            lazy: lazyPage(() => import("../features/location/pages/TripMapPage.jsx")),
+          },
+          {
+            path: "/location",
+            lazy: lazyPage(() => import("../features/location/pages/ExploreLocationsPage.jsx")),
+          },
+          {
+            path: "/location/:locationId",
+            lazy: lazyPage(() => import("../features/location/pages/LocationDetailsPage.jsx")),
+          },
+          {
+            path: "/notifications",
+            lazy: lazyPage(() => import("../features/notifications/pages/NotificationsPage.jsx")),
+          },
+        ],
+      },
     ],
   },
-  { path: "/login", element: <AuthPage mode="login" homePath="/groups" /> },
-  { path: "/register", element: <AuthPage mode="register" homePath="/groups" /> },
 ]);
 
 export default router;
