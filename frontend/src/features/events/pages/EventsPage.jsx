@@ -1,17 +1,17 @@
+import { Link, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 
-import { useState } from "react";
-import { Link, useParams, useLocation } from "react-router-dom";
 import {
-  ArrowRight,
+  ArrowLeft,
   CalendarDays,
   Clock,
-  Compass,
   MapPin,
   Plus,
-  Users,
 } from "lucide-react";
 
 import { getEventsByTrip } from "../api/events.api.js";
+import { useAuthStore } from "../../auth/store/auth.store.js";
+
 import "./events.css";
 
 function getEventList(result) {
@@ -70,32 +70,25 @@ function getLocation(location) {
   return "Location not specified";
 }
 
+function getErrorMessage(error, fallback) {
+  return (
+    error?.response?.data?.message ||
+    error?.message ||
+    fallback
+  );
+}
+
 function EventsPage() {
-  const { tripId: routeTripId } = useParams();
-  const location = useLocation();
+  const { tripId } = useParams();
 
-  const [tripId, setTripId] = useState(routeTripId || "");
-const [accessToken, setAccessToken] = useState(
-  location.state?.accessToken || ""
-);
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const userId = user?._id ?? user?.id;
 
-  async function handleLoadEvents(event) {
-    event.preventDefault();
+  const eventsQuery = useQuery({
+    queryKey: ["events", userId, tripId],
 
-    setLoading(true);
-    setError("");
-    setLoaded(false);
-
-    try {
-      const result = await getEventsByTrip(
-        tripId.trim(),
-        accessToken.trim()
-      );
-
+    queryFn: async () => {
+      const result = await getEventsByTrip(tripId);
       const eventList = getEventList(result);
 
       if (!eventList) {
@@ -104,43 +97,40 @@ const [accessToken, setAccessToken] = useState(
         );
       }
 
-      setEvents(eventList);
-      setLoaded(true);
-    } catch (err) {
-      setEvents([]);
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Unable to load events."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+      return eventList;
+    },
+
+    enabled: Boolean(userId && tripId),
+    retry: false,
+  });
+
+  const events = eventsQuery.data ?? [];
+
+  const loading = Boolean(
+    userId && tripId && eventsQuery.isPending
+  );
+
+  const loaded = eventsQuery.isSuccess;
+
+  const tripPath = tripId
+    ? `/trips/${encodeURIComponent(tripId)}`
+    : "/trips";
+
+  const createEventPath = tripId
+    ? `/trips/${encodeURIComponent(tripId)}/events/create`
+    : "/trips";
 
   return (
     <div className="events-app">
-      <header className="events-nav">
-        <Link className="events-brand" to="/groups">
-          <span className="events-brand-mark">
-            <Compass size={20} />
-          </span>
-          <span>
-            TrekSync<span className="events-brand-dot">.</span>
-          </span>
-        </Link>
-
-        <span className="events-nav-context">
-          YOUR TRAVEL JOURNEY
-        </span>
-
-        <Link className="events-nav-back" to="/trips">
-          <CalendarDays size={15} />
-          Trips
-        </Link>
-      </header>
-
       <main className="events-main">
+        <Link
+          to={tripPath}
+          className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+        >
+          <ArrowLeft size={17} aria-hidden="true" />
+          Back to Trip
+        </Link>
+
         <section className="events-hero">
           <div className="events-hero-copy">
             <span className="events-eyebrow">
@@ -164,102 +154,121 @@ const [accessToken, setAccessToken] = useState(
               href="#my-events"
               className="events-primary-button"
             >
-              <CalendarDays size={16} />
+              <CalendarDays
+                size={16}
+                aria-hidden="true"
+              />
               Explore events
             </a>
           </div>
 
-          <div className="events-hero-art" aria-hidden="true">
+          <div
+            className="events-hero-art"
+            aria-hidden="true"
+          >
             <div className="events-art-sun" />
             <div className="events-art-circle" />
+
             <div className="events-art-label">
               GOOD TIMES START TOGETHER
             </div>
           </div>
         </section>
 
-        <section className="events-section" id="my-events">
+        <section
+          className="events-section"
+          id="my-events"
+          aria-busy={loading}
+        >
           <div className="events-section-heading">
             <div>
               <span className="events-eyebrow">
                 YOUR GROUP ACTIVITIES
               </span>
+
               <h2>Trip events</h2>
             </div>
 
-            {loaded && (
-              <span className="events-count">
-                {events.length}{" "}
-                {events.length === 1 ? "event" : "events"}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {loaded && (
+                <span className="events-count">
+                  {events.length}{" "}
+                  {events.length === 1
+                    ? "event"
+                    : "events"}
+                </span>
+              )}
+
+              {loaded && tripId && (
+                <Link
+                  className="events-button"
+                  to={createEventPath}
+                >
+                  <Plus size={17} aria-hidden="true" />
+                  Create event
+                </Link>
+              )}
+            </div>
           </div>
 
-          {!loaded && (
-            <form
-              className="events-token-panel"
-              onSubmit={handleLoadEvents}
-            >
-              <div className="events-token-icon">
-                <CalendarDays size={20} />
-              </div>
-
-              <div className="events-token-copy">
-                <strong>Connect to your events</strong>
-                <span>
-                  Enter your trip ID and access token
-                  to view scheduled events.
-                </span>
-              </div>
-
-              <label>
-                <span className="sr-only">Trip ID</span>
-                <input
-                  type="text"
-                  value={tripId}
-                  onChange={(event) =>
-                    setTripId(event.target.value)
-                  }
-                  placeholder="Enter trip ID"
-                  required
-                />
-              </label>
-
-              <label>
-                <span className="sr-only">Access token</span>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={accessToken}
-                  onChange={(event) =>
-                    setAccessToken(event.target.value)
-                  }
-                  placeholder="Enter access token"
-                  required
-                />
-              </label>
-
-              <button
-                className="events-button"
-                type="submit"
-                disabled={loading}
-              >
-                {loading ? "Loading..." : "Show events"}
-                <ArrowRight size={15} />
-              </button>
-            </form>
+          {!userId && (
+            <div className="events-error" role="alert">
+              Unable to retrieve your account details.
+              Please sign out and sign in again.
+            </div>
           )}
 
-          {error && (
+          {!tripId && (
             <div className="events-error" role="alert">
-              {error}
+              Please select a trip to view its events.
+
+              <Link
+                to="/trips"
+                className="ml-2 font-semibold underline"
+              >
+                View trips
+              </Link>
+            </div>
+          )}
+
+          {loading && (
+            <p
+              className="py-8 text-center text-muted"
+              role="status"
+            >
+              Loading your trip events...
+            </p>
+          )}
+
+          {eventsQuery.isError && (
+            <div className="events-error" role="alert">
+              <p>
+                {getErrorMessage(
+                  eventsQuery.error,
+                  "Unable to load events."
+                )}
+              </p>
+
+              <button
+                type="button"
+                className="events-button mt-3"
+                onClick={() => eventsQuery.refetch()}
+                disabled={eventsQuery.isFetching}
+              >
+                {eventsQuery.isFetching
+                  ? "Retrying..."
+                  : "Try again"}
+              </button>
             </div>
           )}
 
           {loaded && events.length === 0 && (
             <div className="events-empty">
               <div className="events-empty-icon">
-                <CalendarDays size={24} />
+                <CalendarDays
+                  size={24}
+                  aria-hidden="true"
+                />
               </div>
 
               <h3>No events scheduled yet.</h3>
@@ -271,10 +280,9 @@ const [accessToken, setAccessToken] = useState(
 
               <Link
                 className="events-button"
-                to={`/trips/${encodeURIComponent(tripId)}/events/create`}
-                state={{ accessToken }}
+                to={createEventPath}
               >
-                <Plus size={17} />
+                <Plus size={17} aria-hidden="true" />
                 Create your first event
               </Link>
             </div>
@@ -285,6 +293,8 @@ const [accessToken, setAccessToken] = useState(
               {events.map((item) => {
                 const eventId = item._id ?? item.id;
 
+                if (!eventId) return null;
+
                 return (
                   <article
                     className="event-card"
@@ -294,10 +304,16 @@ const [accessToken, setAccessToken] = useState(
                       <span className="event-status">
                         {item.status || "Scheduled"}
                       </span>
-                      <CalendarDays size={20} />
+
+                      <CalendarDays
+                        size={20}
+                        aria-hidden="true"
+                      />
                     </div>
 
-                    <h3>{item.title || "Untitled event"}</h3>
+                    <h3>
+                      {item.title || "Untitled event"}
+                    </h3>
 
                     <p className="event-description">
                       {item.description ||
@@ -306,43 +322,62 @@ const [accessToken, setAccessToken] = useState(
 
                     <div className="event-info">
                       <span>
-                        <CalendarDays size={15} />
+                        <CalendarDays
+                          size={15}
+                          aria-hidden="true"
+                        />
+
                         {formatDate(item.startTime)}
                       </span>
 
                       <span>
-                        <Clock size={15} />
+                        <Clock
+                          size={15}
+                          aria-hidden="true"
+                        />
+
                         {formatTime(item.startTime)}
                       </span>
 
                       <span>
-                        <MapPin size={15} />
+                        <MapPin
+                          size={15}
+                          aria-hidden="true"
+                        />
+
                         {getLocation(item.location)}
                       </span>
-                    </div>
 
-                    <Link
-                      className="event-card-link"
-                      to={`/events/${encodeURIComponent(eventId)}`}
-                      state={{ accessToken, tripId }}
-                    >
-                      View event details
-                      <ArrowRight size={15} />
-                    </Link>
+                      {item.endTime && (
+                        <span>
+                          <Clock
+                            size={15}
+                            aria-hidden="true"
+                          />
+
+                          Ends: {formatDate(item.endTime)}
+                          {" · "}
+                          {formatTime(item.endTime)}
+                        </span>
+                      )}
+                    </div>
                   </article>
                 );
               })}
 
               <Link
                 className="events-new-card"
-                to={`/trips/${encodeURIComponent(tripId)}/events/create`}
-                state={{ accessToken }}
+                to={createEventPath}
               >
                 <span>
-                  <Plus size={21} />
+                  <Plus size={21} aria-hidden="true" />
                 </span>
+
                 <strong>Plan another event</strong>
-                <small>Make more memories together.</small>
+
+                <small>
+                  Make more memories together.
+                </small>
               </Link>
             </div>
           )}

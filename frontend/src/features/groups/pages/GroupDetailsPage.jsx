@@ -1,12 +1,11 @@
-﻿
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
   ArrowLeft,
   ClipboardList,
-  Compass,
   LockKeyhole,
+  Map,
   Settings,
   UserCog,
   Users,
@@ -15,7 +14,6 @@ import {
 import { getGroupById } from "../api/groups.api.js";
 import MemberList from "../components/MemberList.jsx";
 import InviteUserForm from "../components/InviteUserForm.jsx";
-import SignOutButton from "../../../../../shared/auth/SignOutButton.jsx";
 
 import "../groups.css";
 
@@ -65,8 +63,14 @@ function GroupDetailsPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.resolve().then(() => { if (active) handleLoad(); });
-    return () => { active = false; };
+
+    Promise.resolve().then(() => {
+      if (active) handleLoad();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [handleLoad]);
 
   const members = Array.isArray(group?.members)
@@ -76,32 +80,21 @@ function GroupDetailsPage() {
   const isPrivate =
     String(group?.visibility).toLowerCase() === "private";
 
+  const groupPath = `/groups/${encodeURIComponent(groupId)}`;
+
   return (
     <div className="groups-app">
-      {/* Navigation Header */}
-      <header className="groups-nav">
-        <Link className="groups-brand" to="/groups">
-          <span className="brand-mark">
-            <Compass size={20} />
-          </span>
-
-          <span>
-            TrekSync
-            <span className="brand-dot">.</span>
-          </span>
-        </Link>
-
-        <Link className="back-link" to="/groups">
-          <ArrowLeft size={15} />
-          All groups
-        </Link>
-        <SignOutButton />
-      </header>
-
       <main className="detail-main">
         {!group ? (
-          /* Load Group Details */
           <section className="detail-gate">
+            <Link
+              to="/groups"
+              className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              All groups
+            </Link>
+
             <span className="eyebrow">
               <span className="eyebrow-dot" />
               GROUP DETAILS
@@ -113,16 +106,37 @@ function GroupDetailsPage() {
               <em>crew together.</em>
             </h1>
 
-            <p>{loading ? "Loading this groupâ€¦" : "The group could not be loaded."}</p>
-            {error && <p className="notice notice-error" role="alert">{error}</p>}
-            {!loading && <button className="button button-primary" type="button" onClick={() => handleLoad(true)}>Try again</button>}
+            <p role="status">
+              {loading
+                ? "Loading this group..."
+                : "The group could not be loaded."}
+            </p>
+
+            {error && (
+              <p
+                className="notice notice-error"
+                role="alert"
+              >
+                {error}
+              </p>
+            )}
+
+            {!loading && (
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={() => handleLoad(true)}
+              >
+                Try again
+              </button>
+            )}
           </section>
         ) : (
           <>
             {/* Back Navigation */}
             <div className="detail-kicker">
               <Link to="/groups">
-                <ArrowLeft size={14} />
+                <ArrowLeft size={14} aria-hidden="true" />
                 Back to your groups
               </Link>
 
@@ -151,7 +165,10 @@ function GroupDetailsPage() {
                   }`}
                 >
                   {isPrivate && (
-                    <LockKeyhole size={12} />
+                    <LockKeyhole
+                      size={12}
+                      aria-hidden="true"
+                    />
                   )}
 
                   {group.visibility || "Travel group"}
@@ -168,7 +185,7 @@ function GroupDetailsPage() {
 
                 <div className="detail-stats">
                   <span>
-                    <Users size={16} />
+                    <Users size={16} aria-hidden="true" />
 
                     {members.length}{" "}
 
@@ -186,29 +203,61 @@ function GroupDetailsPage() {
               </div>
             </section>
 
+            {/* Group Trip Navigation */}
+            <section className="my-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface p-5 sm:p-6">
+              <div className="flex items-start gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Map size={24} aria-hidden="true" />
+                </span>
+
+                <div>
+                  <h2 className="text-xl font-bold text-primary">
+                    Group trips
+                  </h2>
+
+                  <p className="mt-1 text-sm text-muted">
+                    Explore upcoming journeys, plan
+                    itineraries and manage shared expenses
+                    with your group.
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                className="button button-primary"
+                to={`${groupPath}/trips`}
+              >
+                <Map size={17} aria-hidden="true" />
+                View Trips
+              </Link>
+            </section>
+
             {/* Group Management Navigation */}
             <div className="form-actions">
               <Link
                 className="button button-dark"
-                to={`/groups/${groupId}/join-requests`}
+                to={`${groupPath}/join-requests`}
               >
-                <ClipboardList size={16} />
+                <ClipboardList
+                  size={16}
+                  aria-hidden="true"
+                />
                 Manage Join Requests
               </Link>
 
               <Link
                 className="button button-dark"
-                to={`/groups/${groupId}/members`}
+                to={`${groupPath}/members`}
               >
-                <UserCog size={16} />
+                <UserCog size={16} aria-hidden="true" />
                 Manage Members
               </Link>
 
               <Link
                 className="button button-primary"
-                to={`/groups/${groupId}/settings`}
+                to={`${groupPath}/settings`}
               >
-                <Settings size={16} />
+                <Settings size={16} aria-hidden="true" />
                 Group Settings
               </Link>
             </div>
@@ -225,7 +274,10 @@ function GroupDetailsPage() {
                 </div>
 
                 <span className="member-total">
-                  {members.length} members
+                  {members.length}{" "}
+                  {members.length === 1
+                    ? "member"
+                    : "members"}
                 </span>
               </div>
 

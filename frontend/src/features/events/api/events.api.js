@@ -1,82 +1,51 @@
-
 import api from "../../../lib/axios.js";
 
-export async function getEventsByTrip(tripId, accessToken) {
+export async function getEventsByTrip(tripId) {
   const response = await api.get(
-    `/api/v1/trips/${encodeURIComponent(tripId)}/events`,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
+    `/api/v1/trips/${encodeURIComponent(tripId)}/events`
   );
 
   return response.data;
 }
 
-export async function createEvent(tripId, eventData, accessToken) {
+export async function createEvent(tripId, eventData) {
   const response = await api.post(
     `/api/v1/trips/${encodeURIComponent(tripId)}/events`,
-    eventData,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
+    eventData
   );
 
   return response.data;
 }
 
-export async function getEventById(eventId, accessToken) {
+export async function getEventById(eventId) {
   const response = await api.get(
-    `/api/v1/events/${encodeURIComponent(eventId)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
+    `/api/v1/events/${encodeURIComponent(eventId)}`
   );
 
   return response.data;
 }
 
-export async function updateEvent(eventId, eventData, accessToken) {
+export async function updateEvent(eventId, eventData) {
   const response = await api.patch(
     `/api/v1/events/${encodeURIComponent(eventId)}`,
-    eventData,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
+    eventData
   );
 
   return response.data;
 }
 
-export async function deleteEvent(eventId, accessToken) {
+export async function deleteEvent(eventId) {
   const response = await api.delete(
-    `/api/v1/events/${encodeURIComponent(eventId)}`,
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
+    `/api/v1/events/${encodeURIComponent(eventId)}`
   );
 
   return response.data;
 }
 
-export async function submitEventRSVP(eventId, responseType, accessToken) {
+export async function submitEventRSVP(eventId, responseType) {
   const response = await api.post(
     `/api/v1/events/${encodeURIComponent(eventId)}/rsvp`,
-    { response: responseType },
-    {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    }
+    { response: responseType }
   );
 
   return response.data;
