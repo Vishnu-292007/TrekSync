@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package trip;
+
+service TripService {
+  rpc ValidateTripMembership (ValidateTripMembershipRequest) returns (ValidateTripMembershipResponse);
+}
+
+message ValidateTripMembershipRequest {
+  string trip_id = 1;
+  string user_id = 2;
+}
+
+message ValidateTripMembershipResponse {
+  bool trip_exists = 1;
+  string group_id = 2;
+  bool is_participant = 3;
+  bool can_manage_locations = 4;
+  string trip_status = 5;
+}

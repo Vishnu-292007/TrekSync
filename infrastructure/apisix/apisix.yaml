@@ -1,4 +1,40 @@
 routes:
+  - id: treksync-live-map
+    uri: /location/socket.io/*
+    enable_websocket: true
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:5005": 1
+
+  - id: treksync-location-sessions
+    uri: /api/v1/location-sessions/*
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:5005": 1
+
+  - id: treksync-trip-locations
+    uri: /api/v1/trips/*
+    priority: 100
+    vars:
+      - ["uri", "~~", "^/api/v1/trips/[^/]+/(locations|location-sessions|location-points)(/|$)"]
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:5005": 1
+
+  - id: treksync-trips
+    uris:
+      - /api/v1/trips/*
+      - /api/v1/groups/*
+    vars:
+      - ["uri", "~~", "^/api/v1/(trips/[^/]+(/participants(/[^/]+)?)?|groups/[^/]+/trips)/?$"]
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:5003": 1
+
   - id: treksync-users
     uri: /api/v1/users/*
     upstream:

@@ -27,9 +27,15 @@ export const createTripControllerSet = ({
 
             await authorizeGroupAccess(groupId, userId);
 
+            const { title, description, destination, startDate, endDate, status } = req.body ?? {};
             const tripData = {
-                ...req.body,
-                groupId,
+                title,
+                description,
+                destination,
+                startDate,
+                endDate,
+                status,
+                groupId: groupId.toLowerCase(),
                 createdBy: userId
             };
 
