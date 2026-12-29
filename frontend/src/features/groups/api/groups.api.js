@@ -35,8 +35,8 @@ export async function respondToJoinRequest(groupId, requestId, status) {
   return response.data;
 }
 
-export async function inviteUser(groupId, invitedUser) {
-  const response = await api.post(`/api/groups/${encodeURIComponent(groupId)}/invitations`, { invitedUser });
+export async function inviteUser(groupId, email) {
+  const response = await api.post(`/api/groups/${encodeURIComponent(groupId)}/invitations`, { email });
   return response.data;
 }
 

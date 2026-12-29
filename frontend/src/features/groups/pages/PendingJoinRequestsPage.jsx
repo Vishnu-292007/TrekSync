@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {  Check,  Users,
@@ -157,8 +157,8 @@ function PendingJoinRequestsPage() {
                     <h3>Membership Request</h3>
 
                     <p>
-                      <strong>User ID:</strong>{" "}
-                      {String(request.requestedBy)}
+                      <strong>Traveller:</strong>{" "}
+                      {request.requestedBy?.name || `User ${String(request.requestedBy?._id || request.requestedBy)}`}
                     </p>
 
                     <p>

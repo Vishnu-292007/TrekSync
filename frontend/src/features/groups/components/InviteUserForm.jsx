@@ -5,7 +5,7 @@ import { UserPlus } from "lucide-react";
 import { inviteUser } from "../api/groups.api.js";
 
 function InviteUserForm({ groupId, onSuccess }) {
-  const [invitedUser, setInvitedUser] = useState("");
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -17,11 +17,10 @@ function InviteUserForm({ groupId, onSuccess }) {
     setError("");
     setMessage("");
 
-    const userId = invitedUser.trim();
+    const recipientEmail = email.trim();
 
-    // MongoDB ObjectId format validation
-    if (!/^[a-fA-F0-9]{24}$/.test(userId)) {
-      setError("Enter a valid 24-character user ID.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail) || recipientEmail.length > 254) {
+      setError("Enter a valid email address.");
       return;
     }
 
@@ -30,13 +29,13 @@ function InviteUserForm({ groupId, onSuccess }) {
     setLoading(true);
 
     try {
-      const result = await inviteUser(groupId, userId);
+      const result = await inviteUser(groupId, recipientEmail);
 
       setMessage(
         result.message || "Invitation sent successfully."
       );
 
-      setInvitedUser("");
+      setEmail("");
       onSuccess?.();
     } catch (err) {
       setError(
@@ -69,26 +68,26 @@ function InviteUserForm({ groupId, onSuccess }) {
       >
         <label
           className="field-label"
-          htmlFor="invited-user-id"
+          htmlFor="invited-user-email"
         >
-          User ID
+          Email address
         </label>
 
         <input
-          id="invited-user-id"
-          type="text"
-          placeholder="Enter registered user's MongoDB ID"
-          value={invitedUser}
+          id="invited-user-email"
+          type="email"
+          placeholder="traveller@example.com"
+          value={email}
           onChange={(event) =>
-            setInvitedUser(event.target.value)
+            setEmail(event.target.value)
           }
-          maxLength={24}
+          maxLength={254}
           required
+          autoComplete="email"
         />
 
         <div className="field-hint">
-          Enter the 24-character ID of the user
-          you want to invite.
+          Enter the email address registered to the traveller you want to invite.
         </div>
 
         {error && (

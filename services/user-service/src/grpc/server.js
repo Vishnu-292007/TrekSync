@@ -58,12 +58,76 @@ const checkUserExists = async (call, callback) => {
   }
 };
 
+export const getUserByEmail = async (call, callback) => {
+  try {
+    const email = call.request.email;
+    if (typeof email !== "string") {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "Invalid email",
+      });
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "Invalid email",
+      });
+    }
+
+    // Email is an exact, parameterized Mongoose equality query. Return only
+    // the identity needed by Group Service; never serialize the user record.
+    const user = await User.findOne({ email: normalizedEmail })
+      .select("_id")
+      .lean();
+    return callback(null, {
+      found: Boolean(user),
+      user_id: user ? String(user._id) : "",
+    });
+  } catch (error) {
+    console.error("gRPC GetUserByEmail error:", error.message);
+    return callback({
+      code: grpc.status.UNAVAILABLE,
+      message: "User database is temporarily unavailable",
+    });
+  }
+};
+
+export const getUsersByIds = async (call, callback) => {
+  try {
+    const userIds = call.request.user_ids;
+    if (!Array.isArray(userIds) || userIds.length > 500 || userIds.some((id) =>
+      typeof id !== "string" || !/^[a-fA-F0-9]{24}$/.test(id)
+    )) {
+      return callback({ code: grpc.status.INVALID_ARGUMENT, message: "Invalid user IDs" });
+    }
+
+    const users = await User.find({ _id: { $in: [...new Set(userIds)] } })
+      .select("_id name")
+      .lean();
+    return callback(null, {
+      users: users.map((user) => ({
+        user_id: String(user._id),
+        display_name: user.name,
+      })),
+    });
+  } catch (error) {
+    console.error("gRPC GetUsersByIds error:", error.message);
+    return callback({
+      code: grpc.status.UNAVAILABLE,
+      message: "User database is temporarily unavailable",
+    });
+  }
+};
+
 // Start gRPC server with mandatory mTLS
 const startGrpcServer = () => {
   const server = new grpc.Server();
 
   server.addService(userProto.UserService.service, {
     CheckUserExists: checkUserExists,
+    GetUserByEmail: getUserByEmail,
+    GetUsersByIds: getUsersByIds,
   });
 
   const credentials = grpc.ServerCredentials.createSsl(
