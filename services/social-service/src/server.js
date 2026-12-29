@@ -1,9 +1,11 @@
 import dotenv from "dotenv";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import app from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { closeGroupClient } from "./grpc/groupClient.js";
+import { initializeSocket } from "./socket/index.js";
 
 dotenv.config({
   path: fileURLToPath(new URL("../.env", import.meta.url)),
@@ -21,7 +23,10 @@ async function closeConnections() {
 try {
   const port = Number(process.env.PORT || 7000);
   await connectDB();
-  const server = app.listen(port);
+  const server = createServer(app);
+  const io = initializeSocket(server);
+  app.set("io", io);
+  server.listen(port);
   await once(server, "listening");
   console.log(`Social Service is running on port ${server.address().port}`);
 
@@ -29,7 +34,7 @@ try {
   const shutdown = () => {
     process.off("SIGINT", shutdown);
     process.off("SIGTERM", shutdown);
-    server.close(async () => {
+    io.close(async () => {
       try {
         await closeConnections();
       } catch (error) {
