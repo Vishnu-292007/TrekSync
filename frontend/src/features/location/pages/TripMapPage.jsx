@@ -1,31 +1,132 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, CalendarDays, MapPin, RotateCcw } from 'lucide-react'
+import { ArrowLeft, MapPinned, Radio, Plus, Pencil } from 'lucide-react'
+import { useAuthStore } from '../../auth/store/auth.store'
+import { getGroupById } from '../../groups/api/groups.api'
 import LocationMap from '../components/LazyLocationMap'
-import { useTripLocations } from '../hooks/useLocations'
-import { isValidCoordinates } from '../utils/location.utils'
-import { getLocationErrorMessage } from '../api/location.api'
+import PointEditor from '../components/PointEditor'
+import { kinds } from '../utils/location.utils'
+import TripMembers from '../components/TripMembers'
+import { useLiveTrip } from '../hooks/useLiveTrip'
 import './LocationPages.css'
+import './LiveTrip.css'
+
+function TripMap({ tripId, token }) {
+  const live = useLiveTrip(tripId, token)
+  const { map, sharing, clock } = live
+  const [people, setPeople] = useState({})
+  const [selected, setSelected] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [now, setNow] = useState(Date.now)
+  const [duration, setDuration] = useState(1800)
+  const groupId = map?.groupId
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(clock()), 1000)
+    return () => clearInterval(timer)
+  }, [clock])
+
+  useEffect(() => {
+    if (!groupId) return
+    let active = true
+    getGroupById(groupId).then(result => {
+      const data = result?.data?.data ?? result?.data ?? result
+      const members = (data.group ?? data).members ?? []
+      if (active) setPeople(Object.fromEntries(members.map(m => [m.userId, m.name || 'Member ' + m.userId.slice(-6)])))
+    }).catch(() => { if (active) setPeople({}) })
+    return () => { active = false }
+  }, [groupId])
+
+  const visibleIds = map?.members.filter(item => Date.parse(item.expiresAt) > now).map(m => m.sessionId).join(',')
+  const markers = useMemo(() => {
+    if (!map) return []
+    const visible = new Set(visibleIds.split(','))
+    return [
+      ...map.members.filter(m => visible.has(m.sessionId)).map(m => ({
+        ...m, id: m.sessionId, tripMarker: true, member: true,
+        name: m.userId === map.viewerId ? 'You' : people[m.userId] || 'Member ' + m.userId.slice(-6),
+        description: 'Updated ' + new Date(m.observedAt).toLocaleTimeString() + ' · ±' + Math.ceil(m.accuracyM) + ' m',
+      })),
+      ...map.points.map(p => ({ ...p, tripMarker: true, description: kinds[p.kind] + ' · ' + p.radiusM + ' m radius' })),
+    ]
+  }, [map, visibleIds, people])
+  const own = sharing ?? map?.sessions.find(item => item.userId === map.viewerId && Date.parse(item.expiresAt) > now)
+  const remaining = Math.max(0, Math.ceil((Date.parse(own?.expiresAt) - now) / 1000))
+  const durations = map ? [...new Set([900, 1800, 3600, map.maxDuration].filter(s => s <= map.maxDuration))] : []
+  const chosen = durations.includes(duration) ? duration : durations[0]
+  const editPoint = map?.points.find(p => p.id === editing)
+  const finishEdit = () => { setEditing(null); live.refresh() }
+  const selectedMarker = markers.find(m => m.id === selected)
+  const arrival = map?.arrivals.find(a => now - Date.parse(a.arrivedAt) < 60000 && map.points.some(p => p.id === a.pointId))
+
+  return (
+    <main className="location-page trip-map-page">
+      <Link className="location-back-link" to={'/trips/' + encodeURIComponent(tripId)}><ArrowLeft size={16} /> Back to trip</Link>
+      <header className="location-page__intro location-page__intro--compact">
+        <div><p className="location-eyebrow"><MapPinned size={15} /> TRIP MAP</p>
+          <h1>Live locations</h1><p>Only current trip participants can see shared positions.</p></div>
+      </header>
+      {live.error && <div role="alert" className="location-state location-state--error">{live.error}
+        <button type="button" className="location-text-button" onClick={live.reconnect}>Try again</button></div>}
+      {live.pendingStop && <p role="alert">GPS stopped here. Waiting for the server to confirm the stop.
+        <button type="button" className="location-text-button" onClick={() => live.revoke(live.pendingStop)}>Retry stop</button></p>}
+      {!map && !live.error && <p role="status">Checking trip access…</p>}
+      {map && <div className="live-layout">
+        <aside className="live-panel">
+          <section className="live-section">
+            <h2><Radio size={18} /> Your location</h2>
+            {own ? <>
+              <p>{own.locating ? 'Finding your position…' : 'Sharing for ' + Math.floor(remaining / 60) + 'm ' + (remaining % 60) + 's more'}</p>
+              <button type="button" className="live-stop" onClick={() => sharing ? live.stop() : live.revoke(own.sessionId)}>Stop sharing</button>
+            </> : <>
+              <p>Keep this page open while sharing. GPS updates may pause when the screen is locked.</p>
+              <div className="live-actions">
+                <select aria-label="Sharing duration" value={chosen} onChange={e => setDuration(Number(e.target.value))}>
+                  {durations.map(seconds => <option key={seconds} value={seconds}>{seconds % 60 ? seconds + ' sec' : seconds / 60 + ' min'}</option>)}
+                </select>
+                <button type="button" className="live-primary" disabled={!!live.pendingStop}
+                  onClick={() => live.start(chosen)}>Share live location</button>
+              </div>
+            </>}
+            {live.notice && <p role="alert">{live.notice}</p>}
+          </section>
+          <section className="live-section">
+            <h2>Sharing now</h2>
+            {!markers.some(m => m.member) && <p>No recent positions. Older markers disappear after 30 seconds.</p>}
+            {markers.filter(m => m.member).map(m => <button className="live-place" key={m.id}
+              onClick={() => setSelected(m.id)}><strong>{m.name}</strong><small>{m.description}</small></button>)}
+          </section>
+          <section className="live-section">
+            <div className="live-row"><h2>Trip points</h2>
+              {map.canManage && <button className="location-text-button" onClick={() => setEditing('new')}><Plus size={15} /> Add point</button>}
+            </div>
+            {!map.points.length && <p>No destinations, meeting points or stops yet.</p>}
+            {map.canManage && (editing === 'new' || editPoint) &&
+              <PointEditor key={editing} tripId={tripId} point={editPoint} done={finishEdit} />}
+            {markers.filter(m => !m.member).map(m => (
+              <div className="live-row" key={m.id}>
+                <button className="live-place" onClick={() => setSelected(m.id)}><strong>{m.name}</strong><small>{m.description}</small></button>
+                {map.canManage && <button aria-label={'Edit ' + m.name} className="location-text-button"
+                  onClick={() => setEditing(m.id)}><Pencil size={15} /></button>}
+              </div>
+            ))}
+          </section>
+          {map.canManage && <TripMembers tripId={tripId} people={people} viewerId={map.viewerId} refresh={live.refresh} />}
+        </aside>
+        <div className="live-map">
+          {arrival && <div className="live-arrival" role="status">You arrived at {map.points.find(p => p.id === arrival.pointId)?.name}.</div>}
+          <LocationMap title="Trip map" locations={markers} location={selectedMarker}
+            emptyHint="Shared positions and trip points will appear here."
+            onSelect={item => setSelected(item.id)} />
+        </div>
+      </div>}
+    </main>
+  )
+}
 
 export default function TripMapPage() {
   const { tripId } = useParams()
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const query = useTripLocations(tripId)
-  const trip = query.data?.trip ?? query.data ?? null
-  const rawLocations = trip?.locations ?? trip?.itinerary ?? []
-  const locations = Array.isArray(rawLocations) ? rawLocations.filter((item) => isValidCoordinates(item?.coordinates)) : []
-
-  return (
-    <div className="location-page trip-map-page">
-      <Link className="location-back-link" to="/trips"><ArrowLeft size={16} /> Back to trips</Link>
-      <header className="location-page__intro location-page__intro--compact">
-        <div><p className="location-eyebrow"><CalendarDays size={14} /> TRIP MAP</p><h1>{trip?.title || 'Trip locations'}</h1><p>See the places included in your itinerary.</p></div>
-      </header>
-      {query.isPending && <div className="location-state" role="status"><span className="location-spinner" /> Loading trip locations…</div>}
-      {query.isError && <div className="location-state location-state--error" role="alert"><AlertCircle size={20} /><div><strong>Trip locations are unavailable</strong><p>{getLocationErrorMessage(query.error, 'trip details')}</p><button className="location-text-button" type="button" onClick={() => query.refetch()}><RotateCcw size={14} /> Try again</button></div></div>}
-      {query.isSuccess && locations.length === 0 && <div className="location-state location-state--compact"><MapPin size={19} /><div><strong>No itinerary locations</strong><p>This trip does not currently include locations with valid coordinates.</p></div></div>}
-      {query.isSuccess && locations.length > 0 && <div className="trip-map-layout"><aside className="trip-location-list"><h2>Itinerary places</h2>{locations.map((item, index) => <button className={`trip-location-row${selectedIndex === index ? ' is-selected' : ''}`} key={item.id || `${item.name}-${index}`} type="button" aria-pressed={selectedIndex === index} onClick={() => setSelectedIndex(index)}><span>{index + 1}</span><span><strong>{item.name || 'Trip location'}</strong>{item.region && <small>{item.region}</small>}</span></button>)}</aside><div className="trip-map-selected"><LocationMap title={trip?.title || 'Trip map'} locations={locations} location={locations[selectedIndex]} onSelect={(item) => { const index = locations.findIndex((candidate) => (candidate.id ?? candidate._id ?? `${candidate.coordinates.latitude},${candidate.coordinates.longitude}`) === (item.id ?? item._id ?? `${item.coordinates.latitude},${item.coordinates.longitude}`)); if (index >= 0) setSelectedIndex(index) }} /><p className="trip-map-selected__detail"><MapPin size={15} /> Selected: <strong>{locations[selectedIndex]?.name || 'Trip location'}</strong></p></div></div>}
-      {!query.isError && !query.isPending && !trip && <p className="location-muted">Trip details have not been loaded.</p>}
-    </div>
-  )
+  const token = useAuthStore(state => state.accessToken)
+  const userId = useAuthStore(state => state.user?._id ?? state.user?.id)
+  return <TripMap key={tripId + '-' + userId} tripId={tripId} token={token} />
 }

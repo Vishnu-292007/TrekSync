@@ -38,7 +38,8 @@ const authMiddleware = (req, res, next) => {
     try {
         const decoded = verifyToken(token, publicKey);
 
-        if (!decoded || !decoded.userId) {
+        if (!Number.isFinite(decoded?.exp) || typeof decoded.userId !== "string" ||
+            !/^[a-f0-9]{24}$/i.test(decoded.userId)) {
             return res.status(401).json({
                 success: false,
                 message: "Invalid token payload",
@@ -46,7 +47,7 @@ const authMiddleware = (req, res, next) => {
             });
         }
 
-        req.userId = decoded.userId;
+        req.userId = decoded.userId.toLowerCase();
         return next();
 
     } catch (error) {

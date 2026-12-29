@@ -367,6 +367,9 @@ function TripDetailsPage() {
                 </div>
 
                 <div className="trip-details-actions flex-wrap">
+                  <Link to={`/trips/${encodeURIComponent(tripId)}/map`} className="trip-events-button">
+                    <MapPin size={16} aria-hidden="true" /> Live map
+                  </Link>
                   <Link
                     to={`/trips/${encodeURIComponent(tripId)}/events`}
                     className="trip-events-button"
@@ -398,7 +401,7 @@ function TripDetailsPage() {
                     type="button"
                     className="trip-edit-button"
                     onClick={handleEdit}
-                    disabled={busy}
+                    disabled={busy || getIdentifier(trip.createdBy) !== String(userId)}
                   >
                     {editing ? (
                       <X size={16} aria-hidden="true" />
@@ -413,7 +416,7 @@ function TripDetailsPage() {
                     type="button"
                     className="trip-delete-button"
                     onClick={handleDelete}
-                    disabled={busy}
+                    disabled={busy || getIdentifier(trip.createdBy) !== String(userId)}
                   >
                     <Trash2 size={16} aria-hidden="true" />
 

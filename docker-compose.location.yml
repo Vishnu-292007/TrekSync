@@ -1,0 +1,63 @@
+# Optional overlay for the local gateway. Keep the existing base stack independent.
+services:
+  group-service:
+    ports:
+      - "127.0.0.1:3002:3002"
+    environment:
+      GROUP_GRPC_PORT: "50052"
+      GROUP_GRPC_CA_PATH: /app/certs/ca.crt
+      GROUP_GRPC_SERVER_CERT_PATH: /app/certs/server.crt
+      GROUP_GRPC_SERVER_KEY_PATH: /app/certs/server.key
+    volumes:
+      - ./certs/group-service/server.crt:/app/certs/server.crt:ro
+      - ./certs/group-service/server.key:/app/certs/server.key:ro
+
+  trip-service:
+    ports: !override
+      - "127.0.0.1:5003:5003"
+    environment:
+      PORT: "5003"
+      TRIP_GRPC_PORT: "50053"
+      TRIP_GRPC_CA_PATH: /app/certs/ca.crt
+      TRIP_GRPC_SERVER_CERT_PATH: /app/certs/server.crt
+      TRIP_GRPC_SERVER_KEY_PATH: /app/certs/server.key
+      GROUP_GRPC_ADDRESS: group-service:50052
+      GROUP_GRPC_CA_PATH: /app/certs/ca.crt
+      GROUP_GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
+      GROUP_GRPC_CLIENT_KEY_PATH: /app/certs/client.key
+    volumes:
+      - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/trip-service/server.crt:/app/certs/server.crt:ro
+      - ./certs/trip-service/server.key:/app/certs/server.key:ro
+      - ./certs/trip-service/client.crt:/app/certs/client.crt:ro
+      - ./certs/trip-service/client.key:/app/certs/client.key:ro
+
+  location-service:
+    build:
+      context: .
+      dockerfile: services/location-service/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5005:5005"
+    env_file:
+      - ./services/location-service/.env
+    environment:
+      PORT: "5005"
+      TRIP_GRPC_ADDRESS: trip-service:50053
+      GROUP_GRPC_ADDRESS: group-service:50052
+      GRPC_CA_PATH: /app/certs/ca.crt
+      GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
+      GRPC_CLIENT_KEY_PATH: /app/certs/client.key
+    volumes:
+      - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/location-service/client.crt:/app/certs/client.crt:ro
+      - ./certs/location-service/client.key:/app/certs/client.key:ro
+    depends_on:
+      - mongodb
+      - group-service
+      - trip-service
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5005/ready').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
