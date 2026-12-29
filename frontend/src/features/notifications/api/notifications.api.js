@@ -1,10 +1,11 @@
-import api from '../../../lib/axios'
+import api from '../../../lib/axios.js'
 
 const notificationsPath = '/api/v1/notifications'
 
-export async function getNotifications({ page = 1, limit = 10, isRead, type } = {}) {
+export async function getNotifications({ page = 1, limit = 10, isRead, type, signal } = {}) {
   const response = await api.get(notificationsPath, {
     params: { page, limit, ...(isRead === undefined ? {} : { isRead }), ...(type ? { type } : {}) },
+    signal,
   })
   const result = response.data?.data
   if (!Array.isArray(result?.notifications) || !result?.pagination) {
@@ -13,8 +14,8 @@ export async function getNotifications({ page = 1, limit = 10, isRead, type } = 
   return result
 }
 
-export async function getUnreadCount() {
-  const response = await api.get(`${notificationsPath}/unread-count`)
+export async function getUnreadCount({ signal } = {}) {
+  const response = await api.get(`${notificationsPath}/unread-count`, { signal })
   const unreadCount = response.data?.data?.unreadCount
   if (!Number.isInteger(unreadCount) || unreadCount < 0) {
     throw new Error('Notification service returned an invalid unread count.')
