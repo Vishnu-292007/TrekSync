@@ -10,9 +10,10 @@ RUN npm ci --workspace=@treksync/user-service --omit=dev
 
 COPY services/user-service/src/ ./services/user-service/src/
 COPY shared/proto/ ./shared/proto/
+COPY shared/messaging/ ./shared/messaging/
 
 WORKDIR /app/services/user-service
 
 EXPOSE 3001 50051
 
-CMD ["npm", "start"]
+CMD ["node", "src/server.js"]

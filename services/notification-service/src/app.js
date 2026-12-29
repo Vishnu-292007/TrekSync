@@ -28,6 +28,16 @@ app.get("/ready", (req, res) => {
     });
   }
 
+  if (app.locals.isConsumerReady?.() !== true) {
+    return res.status(503).json({
+      success: false,
+      message: "Notification Service is not ready",
+      error: {
+        code: "RABBITMQ_UNAVAILABLE"
+      }
+    });
+  }
+
   return res.status(200).json({
     success: true,
     message: "Notification Service is ready",

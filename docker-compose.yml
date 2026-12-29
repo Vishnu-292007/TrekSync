@@ -19,12 +19,33 @@ services:
       - mongodb_data:/data/db
       - mongodb_keyfile:/etc/mongo-keyfile:ro
 
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: treksync-rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   user-service:
     build:
       context: .
       dockerfile: services/user-service/Dockerfile
     container_name: treksync-user-service
     restart: unless-stopped
+    stop_grace_period: 40s
     ports:
       - "3001:3001"
     env_file:
@@ -34,7 +55,10 @@ services:
       - ./certs/user-service:/app/certs/user-service:ro
       - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
 
   trip-service:
     build:
@@ -109,3 +133,6 @@ volumes:
   mongodb_keyfile:
     external: true
     name: treksync_mongodb_keyfile
+
+  rabbitmq_data:
+    name: treksync_rabbitmq_data

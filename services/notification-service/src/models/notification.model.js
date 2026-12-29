@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 export const notificationTypes = [
+  "welcome",
   "group_invitation",
   "join_request",
   "group_activity",
@@ -17,6 +18,12 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       required: true,
       index: true
+    },
+
+    eventId: {
+      type: String,
+      trim: true,
+      immutable: true
     },
 
     type: {
@@ -63,6 +70,20 @@ notificationSchema.index({
   isRead: 1,
   createdAt: -1
 });
+
+notificationSchema.index(
+  {
+    eventId: 1,
+    recipientId: 1,
+    type: 1
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      eventId: { $type: "string" }
+    }
+  }
+);
 
 const Notification = mongoose.model(
   "Notification",
