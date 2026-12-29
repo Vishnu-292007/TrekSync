@@ -56,9 +56,9 @@ function MapViewport({ locations, selected, currentPosition }) {
   return null
 }
 
-function locationIcon(selected, current = false) {
+function locationIcon(selected, current = false, member = false) {
   return divIcon({
-    className: `treksync-marker${selected ? ' is-selected' : ''}${current ? ' is-current' : ''}`,
+    className: `treksync-marker${selected ? ' is-selected' : ''}${current ? ' is-current' : ''}${member ? ' is-member' : ''}`,
     html: '<span class="treksync-marker__dot" aria-hidden="true"></span>',
     iconSize: [34, 42],
     iconAnchor: [17, 38],
@@ -79,7 +79,7 @@ function DestinationMarker({ location, selected, onSelect }) {
   const { latitude, longitude } = location.coordinates
   const id = location.id ?? location._id
   const title = [location.name, location.region, location.country].filter(Boolean).join(', ') || 'Destination'
-  const icon = useMemo(() => locationIcon(selected), [selected])
+  const icon = useMemo(() => locationIcon(selected, false, location.member), [selected, location.member])
 
   return (
     <Marker
@@ -96,7 +96,7 @@ function DestinationMarker({ location, selected, onSelect }) {
           <strong>{title}</strong>
           {location.description && <p>{location.description}</p>}
           <small>{formatCoordinates(location.coordinates)}</small>
-          {id && <Link to={`/location/${encodeURIComponent(id)}`}>View destination details</Link>}
+          {id && !location.tripMarker && <Link to={`/location/${encodeURIComponent(id)}`}>View destination details</Link>}
         </div>
       </Popup>
     </Marker>
@@ -110,6 +110,7 @@ export default function LocationMap({
   onSelect,
   geolocationStatus = 'idle',
   locations = [],
+  emptyHint = 'Search for destinations or choose a location on this device to view an interactive map.',
   title = 'Location map',
 }) {
   const [tileStatus, setTileStatus] = useState('loading')
@@ -203,7 +204,7 @@ export default function LocationMap({
           <div className="location-map__empty" role="status">
             <div className="location-map__empty-icon"><MapPin size={25} /></div>
             <strong>No map positions available</strong>
-            <span>Search for destinations or choose a location on this device to view an interactive map.</span>
+            <span>{emptyHint}</span>
           </div>
         )}
       </div>

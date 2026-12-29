@@ -19,6 +19,10 @@ export default defineConfig({
 
   server: {
     proxy: {
+      "/location/socket.io": {
+        target: "http://localhost:9080",
+        ws: true,
+      },
       "/api": {
         target: "http://localhost:9080",
         changeOrigin: true,

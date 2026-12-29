@@ -1,6 +1,6 @@
 # TrekSync Social Service
 
-Social Service stores text messages in MongoDB. It verifies the caller's JWT and checks current group membership with Group Service over mTLS gRPC. The [project API contract](../../docs/05-api/API_DOCUMENTATION.md#71-messaging-apis) describes the HTTP routes. Real-time delivery, media and calls are future work.
+Social Service stores messages and image metadata in MongoDB. It verifies the caller's JWT and checks current group membership with Group Service over mTLS gRPC. The [project API contract](../../docs/05-api/API_DOCUMENTATION.md#71-messaging-apis) describes the HTTP routes. Socket.IO delivers message events. Local image storage uses Floci S3.
 
 Run the commands below from the repository root. Choose one setup at a time because the Compose stacks share host ports 7000 and 27017.
 
@@ -56,6 +56,39 @@ Use `npm start --workspace=@treksync/social-service` to run without live reload.
 | `GRPC_CLIENT_KEY_PATH` | Matching client private key |
 
 Local certificate paths are relative to `services/social-service` when running via the workspace commands. Root Compose supplies the in-container paths. The gRPC connection opens on the first membership check. On shutdown, the server finishes active HTTP requests, closes the gRPC client and disconnects MongoDB.
+
+## Local images with Floci
+
+Run the native Floci executable, Social Service and the uploading browser on the same machine. Both the service and the browser contact the loopback endpoint. This setup uses Floci's built-in test credentials and a dedicated local bucket. Keep it on a trusted development machine. Anyone with local access to Floci can use its test credentials.
+
+Copy the Floci settings from [`.env.example`](.env.example) into the service's local `.env`. The defaults are `FLOCI_ENDPOINT=http://127.0.0.1:4566`, `FLOCI_BUCKET=treksync-media`, `MEDIA_MAX_BYTES=10485760` and `CLIENT_URL=http://localhost:5173`. The app restricts storage to loopback and never needs AWS account credentials.
+
+If Floci is stopped, run the following in PowerShell at the repository root. Adjust the binary path if needed. Keep that terminal open. This uses Floci 2.7.0 with a persistent directory excluded from Git and Docker builds.
+
+```powershell
+$env:QUARKUS_HTTP_HOST = "127.0.0.1"
+$env:FLOCI_PORT = "4566"
+$env:FLOCI_SERVICES_S3_ENFORCE_AUTH = "true"
+$env:FLOCI_STORAGE_MODE = "persistent"
+$env:FLOCI_STORAGE_PERSISTENT_PATH = Join-Path $PWD ".floci\data"
+& "$HOME\Downloads\floci-aws-windows-amd64.exe"
+```
+
+In another terminal, initialize the bucket and run a disposable upload test.
+
+```sh
+npm run floci:setup --workspace=@treksync/social-service
+npm run test:floci --workspace=@treksync/social-service
+```
+
+Setup creates the bucket if needed, checks anonymous listing is denied, and replaces its CORS and lifecycle rules. It allows PUT from `CLIENT_URL` and expires unclaimed `pending/` objects after a day. The test runs HTTP and gRPC on temporary local ports with temporary JWT keys, in-memory database responses and the actual Group Service membership handler. It checks upload, thumbnail, download, revocation and deletion against Floci and cleans up its files. A running MongoDB or Group Service is unnecessary for this test.
+
+For real group data, start Social Service using the Node.js instructions with a reachable MongoDB and Group Service, including its mTLS files. Run [media.http](requests/media.http) with `TREKSYNC_TOKEN` and `TREKSYNC_GROUP_ID`. All Social Service requests require a bearer token.
+
+1. Request `POST /groups/:groupId/media/upload-url` with `originalName`, `mimeType` and `sizeBytes`. A signed PUT URL lasts five minutes. JPEG, PNG and WebP are supported up to 10 MiB by default.
+2. PUT the exact file bytes with the matching Content-Type directly to `data.uploadUrl`. Use a plain request without the TrekSync authorization header or multipart encoding.
+3. POST `{ "mediaId": "..." }` to `/groups/:groupId/media/complete` within 15 minutes of reservation. The service checks the uploaded bytes, generates a WebP thumbnail and publishes separate copies. Reusing the staging URL cannot change a published file.
+4. GET `/groups/:groupId/media` lists ready images, newest first. Pass `limit` (1–100) and the previous page's `nextCursor` as `cursor`. GET `/media/:mediaId` returns details. Fetch `thumbnailUrl` or the `downloadUrl` from GET `/media/:mediaId/download-url` relative to Social Service with the bearer token. The service checks membership again on every read. Only the uploader with current membership can DELETE `/media/:mediaId`.
 
 ## Check the API
 

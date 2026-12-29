@@ -1,0 +1,56 @@
+# Use a test trip and a participant's token in your REST Client environment.
+@api = http://localhost:9080/api/v1
+@token = {{$processEnv TREKSYNC_TOKEN}}
+@tripId = {{$processEnv TREKSYNC_TRIP_ID}}
+
+### Creator adds a meeting point
+# @name place
+POST {{api}}/trips/{{tripId}}/location-points
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Trail entrance",
+  "kind": "meeting_point",
+  "coordinates": { "latitude": 13.0827, "longitude": 80.2707 },
+  "radiusM": 100,
+  "order": 1
+}
+
+### Start a five-minute sharing session with simulated coordinates
+# @name share
+POST {{api}}/trips/{{tripId}}/location-sessions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "durationSeconds": 300,
+  "seq": 1,
+  "observedAt": "{{$datetime iso8601}}",
+  "accuracyM": 5,
+  "coordinates": { "latitude": 13.0827, "longitude": 80.2707 }
+}
+
+### Send 6–10 seconds after the first observation
+POST {{api}}/location-sessions/{{share.response.body.$.data.sessionId}}/update
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "seq": 2,
+  "observedAt": "{{$datetime iso8601}}",
+  "accuracyM": 5,
+  "coordinates": { "latitude": 13.0828, "longitude": 80.2707 }
+}
+
+### Check the viewer's positions and arrivals
+GET {{api}}/trips/{{tripId}}/locations
+Authorization: Bearer {{token}}
+
+### Stop and recheck the map
+POST {{api}}/location-sessions/{{share.response.body.$.data.sessionId}}/stop
+Authorization: Bearer {{token}}
+
+### Remove the test meeting point
+DELETE {{api}}/trips/{{tripId}}/location-points/{{place.response.body.$.data.id}}
+Authorization: Bearer {{token}}

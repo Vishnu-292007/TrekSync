@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {  Check,  Mail,
   X,
@@ -142,12 +142,14 @@ function PendingInvitationsPage() {
                   className="group-card"
                   key={invitation._id}
                 >
-                  <h3>Group Invitation</h3>
+                  <h3>{invitation.groupId?.name || "Group Invitation"}</h3>
 
                   <p>
-                    <strong>Group ID:</strong>{" "}
-                    {String(invitation.groupId)}
+                    <strong>Group:</strong>{" "}
+                    {invitation.groupId?.name || "This group is no longer available"}
                   </p>
+
+                  {invitation.groupId?.description && <p>{invitation.groupId.description}</p>}
 
                   <p>
                     <strong>Status:</strong>{" "}

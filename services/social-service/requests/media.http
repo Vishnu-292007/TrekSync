@@ -1,0 +1,52 @@
+@baseUrl = http://127.0.0.1:7000
+@token = {{$processEnv TREKSYNC_TOKEN}}
+@groupId = {{$processEnv TREKSYNC_GROUP_ID}}
+
+### 1. Reserve an upload for the sample image in this repository
+# @name reserve
+POST {{baseUrl}}/groups/{{groupId}}/media/upload-url
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "originalName": "hero.png",
+  "mimeType": "image/png",
+  "sizeBytes": 13057
+}
+
+### 2. Send the raw file to Floci within five minutes. Omit the TrekSync token.
+PUT {{reserve.response.body.$.data.uploadUrl}}
+Content-Type: image/png
+
+< ../../../apps/admin/src/assets/hero.png
+
+### 3. Verify and publish the image
+# @name complete
+POST {{baseUrl}}/groups/{{groupId}}/media/complete
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "mediaId": "{{reserve.response.body.$.data.mediaId}}"
+}
+
+### 4. List this group's album
+GET {{baseUrl}}/groups/{{groupId}}/media?limit=20
+Authorization: Bearer {{token}}
+
+### 5. View the thumbnail
+GET {{baseUrl}}{{complete.response.body.$.data.thumbnailUrl}}
+Authorization: Bearer {{token}}
+
+### 6. Get the authenticated download path
+# @name download
+GET {{baseUrl}}/media/{{reserve.response.body.$.data.mediaId}}/download-url
+Authorization: Bearer {{token}}
+
+### 7. Download the original
+GET {{baseUrl}}{{download.response.body.$.data.downloadUrl}}
+Authorization: Bearer {{token}}
+
+### 8. Remove just the image created above
+DELETE {{baseUrl}}/media/{{reserve.response.body.$.data.mediaId}}
+Authorization: Bearer {{token}}

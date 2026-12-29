@@ -61,7 +61,7 @@ test("create, invite, request responses, and group management preserve request p
     await createGroup(groupData);
     await sendJoinRequest("group-one");
     await respondToJoinRequest("group-one", "request-one", "approved");
-    await inviteUser("group-one", "user-one");
+    await inviteUser("group-one", "traveller@example.com");
     await respondToInvitation("invite-one", "accepted");
     await updateGroup("group-one", groupData);
     await deleteGroup("group-one");
@@ -85,7 +85,7 @@ test("create, invite, request responses, and group management preserve request p
     assert.deepEqual(JSON.parse(calls[0].data), groupData);
     assert.deepEqual(JSON.parse(calls[1].data), {});
     assert.deepEqual(JSON.parse(calls[2].data), { status: "approved" });
-    assert.deepEqual(JSON.parse(calls[3].data), { invitedUser: "user-one" });
+    assert.deepEqual(JSON.parse(calls[3].data), { email: "traveller@example.com" });
     assert.deepEqual(JSON.parse(calls[4].data), { status: "accepted" });
     assert.deepEqual(JSON.parse(calls[9].data), { role: "admin" });
     assert.deepEqual(JSON.parse(calls[10].data), { newOwnerId: "user-two" });

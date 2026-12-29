@@ -25,9 +25,15 @@ const tripSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    // The creator participates implicitly, including on trips created before this field.
+    participantIds: {
+        type: [String],
+        default: [],
+        select: false
+    },
     status: {
         type: String,
-        enum: ["planned", "ongoing", "completed", "cancelled"],
+        enum: ["planned", "ongoing", "active", "completed", "cancelled"],
         default: "planned"
     },
     createdAt: {

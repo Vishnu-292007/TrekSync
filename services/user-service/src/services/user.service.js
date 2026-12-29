@@ -5,6 +5,7 @@ import Outbox from "../models/outbox.model.js";
 import bcrypt from "bcrypt";
 
 const registerUserService = async (name, email, phone, password) => {
+  const normalizedEmail = email.trim().toLowerCase();
   const hashedPassword = await bcrypt.hash(password, 10);
   const session = await mongoose.startSession();
 
@@ -13,13 +14,11 @@ const registerUserService = async (name, email, phone, password) => {
 
     await session.withTransaction(async () => {
       const existingUser = await User.findOne({
-        $or: [{ email }, { phone }],
+        $or: [{ email: normalizedEmail }, { phone }],
       }).session(session);
 
       if (existingUser) {
-        const error = new Error(
-          "User with this email or phone already exists"
-        );
+        const error = new Error("User with this email or phone already exists");
         error.statusCode = 409;
         throw error;
       }
@@ -28,12 +27,12 @@ const registerUserService = async (name, email, phone, password) => {
         [
           {
             name,
-            email,
+            email: normalizedEmail,
             phone,
             password: hashedPassword,
           },
         ],
-        { session }
+        { session },
       );
 
       await Outbox.create(
@@ -51,16 +50,18 @@ const registerUserService = async (name, email, phone, password) => {
             status: "pending",
           },
         ],
-        { session }
+        { session },
       );
     });
 
     return newUser;
   } catch (error) {
-    if (error.code === 11000 &&
-        (error.keyPattern?.email || error.keyPattern?.phone)) {
+    if (
+      error.code === 11000 &&
+      (error.keyPattern?.email || error.keyPattern?.phone)
+    ) {
       const conflictError = new Error(
-        "User with this email or phone already exists"
+        "User with this email or phone already exists",
       );
       conflictError.statusCode = 409;
       throw conflictError;
@@ -73,7 +74,8 @@ const registerUserService = async (name, email, phone, password) => {
 };
 
 const loginUserService = async (email, password) => {
-  const existingUser = await User.findOne({ email });
+  const normalizedEmail = email.trim().toLowerCase();
+  const existingUser = await User.findOne({ email: normalizedEmail });
 
   if (
     !existingUser ||

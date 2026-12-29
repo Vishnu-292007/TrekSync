@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 
+export const pendingUploadSeconds = 15 * 60;
+
 const mediaSchema = new mongoose.Schema({
     groupId: {
         type: String,
@@ -60,6 +62,12 @@ const mediaSchema = new mongoose.Schema({
 }, {
     timestamps: true,
     collection: "media"
+});
+
+// Incomplete reservations expire independently of the stored originals.
+mediaSchema.index({ createdAt: 1 }, {
+    expireAfterSeconds: pendingUploadSeconds,
+    partialFilterExpression: { status: "pending" }
 });
 
 mediaSchema.index({
