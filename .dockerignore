@@ -2,6 +2,7 @@
 # Dependencies
 node_modules
 **/node_modules
+.floci
 
 # Environment files and secrets
 .env

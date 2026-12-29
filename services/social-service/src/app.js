@@ -3,6 +3,7 @@ import { isDatabaseReady } from "./config/db.js";
 import errorHandler from "./middleware/errorHandler.js";
 import notFound from "./middleware/notFound.js";
 import messageRoutes from "./routes/message.routes.js";
+import mediaRoutes from "./routes/media.routes.js";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.get("/ready", (req, res) => {
 });
 
 app.use(messageRoutes);
+app.use(mediaRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

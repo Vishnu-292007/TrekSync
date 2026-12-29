@@ -7,15 +7,20 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "floci:setup": "node scripts/setupFloci.js",
+    "test:floci": "node --env-file=.env --test tests/floci.integration.js",
     "test": "node --test"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1198.0",
+    "@aws-sdk/s3-request-presigner": "^3.1198.0",
     "@grpc/grpc-js": "^1.14.7",
     "@grpc/proto-loader": "^0.8.1",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
+    "sharp": "^0.35.6",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
