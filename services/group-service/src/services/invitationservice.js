@@ -18,6 +18,12 @@ const inviteUser = async (group, invitedBy, invitedUser) => {
         throw error;
     }
 
+    if (new mongoose.Types.ObjectId(invitedUser).equals(invitedBy)) {
+        const error = new Error("You cannot invite yourself");
+        error.statusCode = 409;
+        throw error;
+    }
+
     // Check sender permission before contacting User Service.
     const sender = group.members.find(
         member => member.userId.equals(invitedBy)

@@ -3,6 +3,7 @@ import {
     respondToJoinRequest,
     getPendingJoinRequests
 } from "../services/joinrequestservice.js";
+import { getSafeUserIdentities } from "../services/userverificationservice.js";
 
 const sendJoinRequestController = async (req, res, next) => {
 
@@ -58,11 +59,22 @@ const getPendingJoinRequestsController = async (req, res, next) => {
         const groupId = req.group._id;
 
         const joinRequests = await getPendingJoinRequests(groupId);
+        const users = await getSafeUserIdentities(
+            joinRequests.map((request) => request.requestedBy.toString())
+        );
+        const usersById = new Map(users.map((user) => [user.user_id, user.display_name]));
+        const safeJoinRequests = joinRequests.map((request) => ({
+            ...request.toObject(),
+            requestedBy: {
+                _id: request.requestedBy,
+                name: usersById.get(request.requestedBy.toString()) || "Unknown traveller"
+            }
+        }));
 
         return res.status(200).json({
             success: true,
             message: "Pending join requests retrieved successfully",
-            data: joinRequests
+            data: safeJoinRequests
         });
     }
     catch (error) {

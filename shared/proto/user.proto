@@ -6,6 +6,10 @@ package user;
 service UserService {
   rpc CheckUserExists (CheckUserExistsRequest)
       returns (CheckUserExistsResponse);
+  rpc GetUserByEmail (GetUserByEmailRequest)
+      returns (GetUserByEmailResponse);
+  rpc GetUsersByIds (GetUsersByIdsRequest)
+      returns (GetUsersByIdsResponse);
 }
 
 message CheckUserExistsRequest {
@@ -14,4 +18,26 @@ message CheckUserExistsRequest {
 
 message CheckUserExistsResponse {
   bool exists = 1;
+}
+
+message GetUserByEmailRequest {
+  string email = 1;
+}
+
+message GetUserByEmailResponse {
+  bool found = 1;
+  string user_id = 2;
+}
+
+message GetUsersByIdsRequest {
+  repeated string user_ids = 1;
+}
+
+message UserIdentity {
+  string user_id = 1;
+  string display_name = 2;
+}
+
+message GetUsersByIdsResponse {
+  repeated UserIdentity users = 1;
 }

@@ -1,8 +1,9 @@
 import User from "../models/user.model.js";
 import bcrypt from "bcrypt";
 const registerUserService = async (name, email, phone, password) => {
+  const normalizedEmail = email.trim().toLowerCase();
   const existingUser = await User.findOne({
-    $or: [{ email: email }, { phone: phone }],
+    $or: [{ email: normalizedEmail }, { phone: phone }],
   });
   if (existingUser) {
     const error = new Error("User with this email or phone already exists");
@@ -12,14 +13,14 @@ const registerUserService = async (name, email, phone, password) => {
   const hashedPassword = await bcrypt.hash(password, 10);
   const newUser = await User.create({
     name,
-    email,
+    email: normalizedEmail,
     phone,
     password: hashedPassword,
   });
   return newUser;
 };
 const loginUserService = async (email, password) => {
-  const existingUser = await User.findOne({ email: email });
+  const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
   if (
     !existingUser ||
     !(await bcrypt.compare(password, existingUser.password))

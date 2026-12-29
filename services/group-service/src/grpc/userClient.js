@@ -93,6 +93,59 @@ export async function checkUserExists(userId) {
     });
 }
 
+export async function getUserByEmail(email) {
+    if (typeof email !== "string") {
+        throw Object.assign(new Error("Invalid email"), {
+            code: grpc.status.INVALID_ARGUMENT
+        });
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        throw Object.assign(new Error("Invalid email"), {
+            code: grpc.status.INVALID_ARGUMENT
+        });
+    }
+
+    const timeout = Number(process.env.USER_GRPC_TIMEOUT_MS ?? 3000);
+    if (!Number.isSafeInteger(timeout) || timeout <= 0) {
+        throw new Error("Invalid USER_GRPC_TIMEOUT_MS");
+    }
+    const grpcClient = getClient();
+    return new Promise((resolve, reject) => {
+        grpcClient.GetUserByEmail(
+            { email: normalizedEmail },
+            { deadline: new Date(Date.now() + timeout) },
+            (error, response) => error ? reject(error) : resolve(response)
+        );
+    });
+}
+
+export async function getUsersByIds(userIds) {
+    if (!Array.isArray(userIds) || userIds.some((id) => !/^[a-fA-F0-9]{24}$/.test(String(id)))) {
+        throw Object.assign(new Error("Invalid user IDs"), {
+            code: grpc.status.INVALID_ARGUMENT
+        });
+    }
+    const timeout = Number(process.env.USER_GRPC_TIMEOUT_MS ?? 3000);
+    if (!Number.isSafeInteger(timeout) || timeout <= 0) {
+        throw new Error("Invalid USER_GRPC_TIMEOUT_MS");
+    }
+    if (userIds.length === 0) return { users: [] };
+    const grpcClient = getClient();
+    const users = [];
+    for (let index = 0; index < userIds.length; index += 500) {
+        const response = await new Promise((resolve, reject) => {
+            grpcClient.GetUsersByIds(
+                { user_ids: userIds.slice(index, index + 500).map(String) },
+                { deadline: new Date(Date.now() + timeout) },
+                (error, result) => error ? reject(error) : resolve(result)
+            );
+        });
+        users.push(...(response?.users || []));
+    }
+    return { users };
+}
+
 export function closeUserClient() {
     if (client) {
         client.close();

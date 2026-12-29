@@ -97,20 +97,33 @@ const validateInviteUser = (req, res, next) => {
 
     if (
         fields.length !== 1 ||
-        !fields.includes("invitedUser")
+        !["email", "invitedUser"].includes(fields[0])
     ) {
-        const error = new Error("Only invitedUser field is allowed");
+        const error = new Error("Provide either email or invitedUser");
         error.statusCode = 400;
         return next(error);
     }
 
-    if (
-        typeof invitationData.invitedUser !== "string" ||
-        !mongoose.isObjectIdOrHexString(invitationData.invitedUser)
-    ) {
-        const error = new Error("Invalid invited user ID");
-        error.statusCode = 400;
-        return next(error);
+    if (fields[0] === "invitedUser") {
+        if (
+            typeof invitationData.invitedUser !== "string" ||
+            !mongoose.isObjectIdOrHexString(invitationData.invitedUser)
+        ) {
+            const error = new Error("Invalid invited user ID");
+            error.statusCode = 400;
+            return next(error);
+        }
+    } else {
+        const email = invitationData.email;
+        if (
+            typeof email !== "string" ||
+            email.trim().length > 254 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+        ) {
+            const error = new Error("Invalid email address");
+            error.statusCode = 400;
+            return next(error);
+        }
     }
 
     return next();

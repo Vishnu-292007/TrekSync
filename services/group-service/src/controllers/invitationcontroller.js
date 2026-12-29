@@ -1,10 +1,13 @@
 import { inviteUser,respondToInvitation,getPendingInvitations } from "../services/invitationservice.js";
+import { resolveUserByEmail } from "../services/userverificationservice.js";
 
 const inviteUserController = async (req, res, next) => {
     try {
         const group = req.group;
         const invitedBy = req.userId;
-        const { invitedUser } = req.body;
+        const invitedUser = req.body.email
+            ? await resolveUserByEmail(req.body.email)
+            : req.body.invitedUser;
 
         const invitation = await inviteUser(
             group,
