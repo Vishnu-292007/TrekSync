@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
-import { enqueueInvitation } from "../models/outbox.model.js";
+import {
+    enqueueInvitation,
+    enqueueInvitationResponse
+} from "../models/outbox.model.js";
 import Invitation from "../models/invitationmodel.js";
 import Group from "../models/groupmodel.js";
 import JoinRequest from "../models/joinrequestmodel.js";
@@ -285,11 +288,13 @@ const respondToInvitation = async (
             );
         }
 
-        invitation.status = status;
+       invitation.status = status;
 
-        await invitation.save({ session });
+       await invitation.save({ session });
 
-        return invitation;
+       await enqueueInvitationResponse(invitation, session);
+
+       return invitation;
     });
 };
 

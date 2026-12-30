@@ -1,4 +1,3 @@
-
 services:
   mongodb:
     image: mongo:8
@@ -254,9 +253,6 @@ volumes:
 
   rabbitmq_data:
     name: treksync_rabbitmq_data
-<<<<<<< HEAD
-=======
 
   floci_data:
     name: treksync_floci_data
->>>>>>> 83a4d72721af56481f596fcc888d24dbdf8b8358
