@@ -9,7 +9,7 @@ Run the commands below from the repository root. Choose one setup at a time beca
 1. Start the User, Group and Social services and the existing gateway with `docker compose -f infrastructure/apisix/compose.yaml up -d`. APISIX needs to reach Social Service on host port 7000. Use `npm run dev:web` from the repository root.
 2. In two separate browser profiles, sign in as different members of one group. Open **Group Details → Group chat**. The protected route is `/groups/:groupId/chat`. Check both sender names, profile photos or initial avatars and local timestamps. Enter sends a message and Shift+Enter inserts a line break.
 3. Send messages in both directions and delete a message as its author. Load older messages after 30 entries. Disconnect one browser, send a message from the other, reconnect and check for a single copy. A third account outside the group must be denied. Removing a member prevents subsequent delivery and the next delivery check clears their chat.
-4. For images, follow **Local images with Floci** below. Try a JPEG, PNG or WebP, with or without a caption, and verify the other member can preview and download it. If storage is unavailable, remove the attachment to send the draft as text. The current signed upload flow requires browser and service access to the same loopback endpoint. Shared Docker storage needs a coordinated endpoint, CORS and signing configuration. No Docker storage settings are changed here.
+4. Both Compose stacks start Floci automatically. Try a JPEG, PNG or WebP, with or without a caption, and verify the other member can preview and download it. If storage becomes unavailable, remove the attachment to send the draft as text.
 
 The gateway strips `/api/v1/social` from authenticated HTTP requests and maps `/social/socket.io/` to `/socket.io/` for polling and WebSocket upgrades. Forward both paths in production. The client joins with `group:join` before loading history and refreshes after reconnecting. The service checks membership for each recipient before emitting `message:new` or `message:deleted`. Keep access tokens in the Socket.IO authentication payload and the HTTP authorization header.
 
@@ -23,18 +23,28 @@ Use the [root Compose file](../../docker-compose.yml) for communication with Gro
 2. Set `MONGODB_URI` to your authenticated connection string for database `treksync_social` on `mongodb:27017`. Replace the example credentials and use the authentication database assigned to the service account. The replica set is `rs0`. Inside the container, `127.0.0.1` refers to Social Service itself.
 3. Place the trusted CA in `certs/ca/ca.crt` and the Social Service client certificate and private key in `certs/social-service/client.crt` and `certs/social-service/client.key`. Docker mounts these files read-only. Keep all private keys out of Git.
 4. Confirm that Group Service serves `ValidateGroupMembership` on port 50052, trusts the client certificate and has a server certificate valid for `group-service`. The two services use [the shared group contract](../../shared/proto/group.proto).
+5. The root stack mounts `certs/group-service/server.crt` and `server.key` alongside the existing `ca.crt`, `client.crt` and `client.key` in that directory. Keep the CA consistent across services.
 
 ```sh
 docker compose up -d --build
-docker compose ps social-service
+docker compose ps social-service floci
 docker compose logs social-service
 ```
 
 To run just Social Service and its declared dependencies, use `docker compose up -d --build social-service`. To stop only Social Service, run `docker compose stop social-service`.
 
+## Docker media storage
+
+The team stack reuses the [standalone Floci definition](compose.yaml). Social Service waits for the Floci health check, creates the private bucket if missing and applies the upload CORS and pending-object expiration rules before listening. A failed setup is visible in the Social Service logs. Only use a dedicated development bucket.
+
+* The service reads and writes through `http://floci:4566`. Upload URLs are signed separately for `http://127.0.0.1:4566` on the Docker host. Run the browser on that machine. The emulator uses shared test credentials and is for local development only.
+* Stop native Floci first or set `FLOCI_PORT` in the shell before starting Compose to publish a different local port. The root stack also reads this setting from the root `.env`. Compose sets both endpoints automatically.
+* Set `CLIENT_URL` to the exact browser origin, default `http://localhost:5173`. The default bucket is `treksync-media` and the size limit is 10 MiB. For the team stack set `CLIENT_URL`, `FLOCI_BUCKET` and `MEDIA_MAX_BYTES` in `services/social-service/.env`. Recreate Social Service after changing them.
+* The project-specific `floci_data` volume survives container recreation and ordinary `docker compose down`. Native Floci data and the two Compose projects use separate storage. Keep volumes when stopping the stack.
+
 ## Run standalone
 
-The standalone stack starts Social Service and an unauthenticated local MongoDB bound to loopback. It supports startup, health checks and HTTP validation. It doesn't start Group Service or mount mTLS keys. Requests that need membership verification return 503 without that dependency.
+The standalone stack starts Social Service, Floci and an unauthenticated local MongoDB bound to loopback. It supports startup, bucket setup, health checks and HTTP validation. It doesn't start Group Service or mount mTLS keys. Requests that need membership verification return 503 without that dependency.
 
 ```sh
 docker compose -f services/social-service/compose.yaml up --build --wait
@@ -68,7 +78,7 @@ Use `npm start --workspace=@treksync/social-service` to run without live reload.
 
 Local certificate paths are relative to `services/social-service` when running via the workspace commands. Root Compose supplies the in-container paths. The gRPC connection opens on the first membership check. On shutdown, the server finishes active HTTP requests, closes the gRPC client and disconnects MongoDB.
 
-## Local images with Floci
+## Native Floci without Docker
 
 Run the native Floci executable, Social Service and the uploading browser on the same machine. Both the service and the browser contact the loopback endpoint. This setup uses Floci's built-in test credentials and a dedicated local bucket. Keep it on a trusted development machine. Anyone with local access to Floci can use its test credentials.
 

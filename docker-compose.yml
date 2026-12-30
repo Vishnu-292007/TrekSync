@@ -86,6 +86,10 @@ services:
     environment:
       USER_GRPC_ADDRESS: user-service:50051
       USER_GRPC_TIMEOUT_MS: "3000"
+      GROUP_GRPC_PORT: "50052"
+      GROUP_GRPC_CA_PATH: /app/certs/ca.crt
+      GROUP_GRPC_SERVER_CERT_PATH: /app/certs/server.crt
+      GROUP_GRPC_SERVER_KEY_PATH: /app/certs/server.key
       GRPC_CA_PATH: /app/certs/ca.crt
       GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
       GRPC_CLIENT_KEY_PATH: /app/certs/client.key
@@ -93,14 +97,23 @@ services:
       - ./certs/group-service/ca.crt:/app/certs/ca.crt:ro
       - ./certs/group-service/client.crt:/app/certs/client.crt:ro
       - ./certs/group-service/client.key:/app/certs/client.key:ro
+      - ./certs/group-service/server.crt:/app/certs/server.crt:ro
+      - ./certs/group-service/server.key:/app/certs/server.key:ro
     depends_on:
       - mongodb
+
+  floci:
+    extends:
+      file: ./services/social-service/compose.yaml
+      service: floci
 
   social-service:
     build:
       context: .
       dockerfile: services/social-service/Dockerfile
     container_name: treksync-social-service
+    # Run the idempotent bucket setup with the service's own environment.
+    command: ["node", "--import", "./scripts/setupFloci.js", "src/server.js"]
     restart: unless-stopped
     ports:
       - "127.0.0.1:7000:7000"
@@ -109,6 +122,8 @@ services:
       - ./services/social-service/.env
     environment:
       PORT: "7000"
+      FLOCI_ENDPOINT: http://floci:4566
+      FLOCI_PUBLIC_ENDPOINT: http://127.0.0.1:${FLOCI_PORT:-4566}
       GROUP_GRPC_ADDRESS: group-service:50052
       GRPC_CA_PATH: /app/certs/ca.crt
       GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
@@ -118,8 +133,12 @@ services:
       - ./certs/social-service/client.crt:/app/certs/client.crt:ro
       - ./certs/social-service/client.key:/app/certs/client.key:ro
     depends_on:
-      - mongodb
-      - group-service
+      mongodb:
+        condition: service_started
+      group-service:
+        condition: service_started
+      floci:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7000/ready').then(r => process.exit(r.ok ? 0 : 1))"]
       interval: 5s
@@ -127,6 +146,8 @@ services:
       retries: 6
 
 volumes:
+  floci_data:
+
   mongodb_data:
     name: treksync_mongodb_data
 
