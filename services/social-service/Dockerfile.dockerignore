@@ -4,6 +4,7 @@
 !package-lock.json
 !services/social-service/package.json
 !services/social-service/src/**
+!services/social-service/scripts/setupFloci.js
 !shared/keys/public.pem
 !shared/utils/verifyToken.js
 !shared/proto/group.proto

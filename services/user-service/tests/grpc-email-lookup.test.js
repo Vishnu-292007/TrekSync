@@ -60,7 +60,7 @@ test("email lookup rejects malformed input before querying the database", async 
     }
 });
 
-test("batch identity lookup returns only user IDs and display names", async () => {
+test("batch identity lookup returns only user IDs, display names and profile images", async () => {
     const originalFind = User.find;
     const userId = "507f1f77bcf86cd799439011";
     let query;
@@ -70,7 +70,7 @@ test("batch identity lookup returns only user IDs and display names", async () =
         return {
             select(fields) {
                 selected = fields;
-                return { lean: async () => [{ _id: userId, name: "A Traveller", email: "private@example.com", password: "secret" }] };
+                return { lean: async () => [{ _id: userId, name: "A Traveller", profileImage: "/photo.jpg", email: "private@example.com", password: "secret" }] };
             }
         };
     };
@@ -81,9 +81,9 @@ test("batch identity lookup returns only user IDs and display names", async () =
         ));
         assert.equal(result.error, null);
         assert.deepEqual(query, { _id: { $in: [userId] } });
-        assert.equal(selected, "_id name");
+        assert.equal(selected, "_id name profileImage");
         assert.deepEqual(result.response, {
-            users: [{ user_id: userId, display_name: "A Traveller" }]
+            users: [{ user_id: userId, display_name: "A Traveller", profile_image: "/photo.jpg" }]
         });
     } finally {
         User.find = originalFind;

@@ -6,6 +6,7 @@ import {
   ClipboardList,
   LockKeyhole,
   Map,
+  MessagesSquare,
   Settings,
   UserCog,
   Users,
@@ -175,6 +176,12 @@ function GroupDetailsPage() {
             </section>
 
             <div className="form-actions">
+              {permissions.isMember && (
+                <Link className="button button-primary" to={`${groupPath}/chat`}>
+                  <MessagesSquare size={17} aria-hidden="true" />
+                  Group chat
+                </Link>
+              )}
               {permissions.isAdmin && (
                 <Link
                   className="button button-dark"

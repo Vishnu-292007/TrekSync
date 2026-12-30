@@ -1,4 +1,25 @@
 routes:
+  - id: treksync-social
+    uri: /api/v1/social/*
+    plugins:
+      proxy-rewrite:
+        regex_uri: ["^/api/v1/social/(.*)", "/$1"]
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:7000": 1
+
+  - id: treksync-group-chat
+    uri: /social/socket.io/*
+    enable_websocket: true
+    plugins:
+      proxy-rewrite:
+        regex_uri: ["^/social/socket.io/(.*)", "/socket.io/$1"]
+    upstream:
+      type: roundrobin
+      nodes:
+        "host.docker.internal:7000": 1
+
   - id: treksync-live-map
     uri: /location/socket.io/*
     enable_websocket: true

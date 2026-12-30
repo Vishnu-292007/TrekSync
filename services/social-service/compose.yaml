@@ -1,17 +1,43 @@
 name: treksync-social
 
 services:
+  floci:
+    image: floci/floci:2.7.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FLOCI_PORT:-4566}:4566"
+    environment:
+      FLOCI_SERVICES_S3_ENFORCE_AUTH: "true"
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+    volumes:
+      - floci_data:/app/data
+    # The pinned image supplies its own readiness probe.
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
   server:
     build:
       context: ../..
       dockerfile: services/social-service/Dockerfile
+    command: ["node", "--import", "./scripts/setupFloci.js", "src/server.js"]
     environment:
       PORT: "7000"
       MONGODB_URI: mongodb://mongodb:27017/treksync_social
+      FLOCI_ENDPOINT: http://floci:4566
+      FLOCI_PUBLIC_ENDPOINT: http://127.0.0.1:${FLOCI_PORT:-4566}
+      FLOCI_BUCKET: ${FLOCI_BUCKET:-treksync-media}
+      MEDIA_MAX_BYTES: ${MEDIA_MAX_BYTES:-10485760}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
     ports:
       - "127.0.0.1:7000:7000"
     depends_on:
       mongodb:
+        condition: service_healthy
+      floci:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7000/ready').then(r => process.exit(r.ok ? 0 : 1))"]
@@ -32,5 +58,6 @@ services:
       retries: 12
 
 volumes:
+  floci_data:
   social-data:
 

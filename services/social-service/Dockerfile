@@ -17,6 +17,7 @@ COPY shared/proto/group.proto ./shared/proto/group.proto
 
 WORKDIR /usr/src/app/services/social-service
 COPY services/social-service/src ./src
+COPY services/social-service/scripts/setupFloci.js ./scripts/
 USER node
 EXPOSE 7000
 CMD ["node", "src/server.js"]

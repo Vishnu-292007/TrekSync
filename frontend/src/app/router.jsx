@@ -60,6 +60,10 @@ const router = createBrowserRouter([
             lazy: lazyPage(() => import("../features/groups/pages/GroupDetailsPage.jsx")),
           },
           {
+            path: "/groups/:groupId/chat",
+            lazy: lazyPage(() => import("../features/social/GroupChatPage.jsx")),
+          },
+          {
             path: "/groups/:groupId/join-requests",
             lazy: lazyPage(() => import("../features/groups/pages/PendingJoinRequestsPage.jsx")),
           },

@@ -19,6 +19,10 @@ export default defineConfig({
 
   server: {
     proxy: {
+      "/social/socket.io": {
+        target: "http://localhost:9080",
+        ws: true,
+      },
       "/location/socket.io": {
         target: "http://localhost:9080",
         ws: true,

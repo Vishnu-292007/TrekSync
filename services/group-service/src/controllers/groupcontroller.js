@@ -1,5 +1,7 @@
 import {createGroup,getMyGroups,discoverPublicGroups,updateGroup,deleteGroup,leaveGroup,removeMember,updateMemberRole,transferOwnership} from "../services/groupservice.js";
 
+import { getSafeUserIdentities } from "../services/userverificationservice.js";
+
 const createGroupController = async(req,res,next)=>
 {
     try
@@ -19,8 +21,20 @@ const createGroupController = async(req,res,next)=>
     }
 }
 
-const getGroupDetailsController = (req, res, next) => {
-    const group = req.group;
+const getGroupDetailsController = async (req, res) => {
+    // requireGroupMember has already checked this group. Never let the caller
+    // supply arbitrary user IDs or expose the underlying User records.
+    const group = req.group.toObject();
+    const identities = await getSafeUserIdentities(group.members.map(m => String(m.userId)))
+        .catch(() => []); // The group remains usable during a profile service outage.
+    const people = new Map(identities.map(person => [person.user_id, person]));
+    for (const member of group.members) {
+        const person = people.get(String(member.userId));
+        if (person) {
+            member.name = person.display_name;
+            member.profileImage = person.profile_image || null;
+        }
+    }
 
     return res.status(200).json({
         success: true,

@@ -31,6 +31,7 @@ export async function emitToGroup(io, groupId, event, data) {
                 error.statusCode === 404
             ) {
                 await recipient.leave(room);
+                recipient.emit("group:access-lost", { groupId });
             }
 
             return;
@@ -53,7 +54,7 @@ export function registerMessageHandlers(io, socket) {
             ? callback
             : () => { };
 
-        const { groupId, content } = data ?? {};
+        const { groupId, content, mediaId } = data ?? {};
 
         const senderId = socket.data.userId;
 
@@ -91,7 +92,8 @@ export function registerMessageHandlers(io, socket) {
             message = await sendMessage(
                 normalizedGroupId,
                 senderId,
-                content
+                content,
+                mediaId
             );
 
         } catch (error) {
