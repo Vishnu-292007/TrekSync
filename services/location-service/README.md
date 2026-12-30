@@ -1,3 +1,4 @@
+
 # TrekSync Location Service
 
 Open **Trip details → Live map** at `/trips/:tripId/map`. A member can view the map without sharing their position. Only the trip creator can manage the roster and map points. For pre-existing trips the creator is the only initial participant.
@@ -22,32 +23,165 @@ The frontend uses [Photon](https://github.com/komoot/photon#demo-server) for for
 
 ## Local setup
 
-Run commands from the repository root. Use the workspace lockfile and Node.js 22.12+ or a compatible newer release. Use separate service databases. No Floci or WebRTC setup is needed for location sharing.
+Run commands from the repository root. Use the workspace lockfile and Node.js 22.12+ or a compatible newer release. Use separate service databases. No Floci or WebRTC setup is needed for location sharing itself.
 
-- Run `npm ci`. Copy [the example](.env.example) to `services/location-service/.env` and configure the usual User, Group and Trip service environments.
-- Point `MONGODB_URI` at a dedicated database on an initialized MongoDB replica set or sharded cluster. The service requires transactions and creates unique and TTL indexes during startup. The base Compose file names the replica set `rs0`. It requires the project's MongoDB keyfile, credentials and replica set initialization.
-- Use the User Service's matching RS256 public key at `shared/keys/public.pem`. Keep private keys and service environments out of Git.
-- Configure Group Service with `GROUP_GRPC_PORT=50052`, `GROUP_GRPC_CA_PATH`, `GROUP_GRPC_SERVER_CERT_PATH` and `GROUP_GRPC_SERVER_KEY_PATH`. Keep its existing User Service client settings.
-- Set `TRIP_GRPC_PORT=50053` in [Trip Service](../trip-service/.env.example) to enable the membership RPC. Set the Trip server certificate, key and CA paths as shown there. The Trip client validates the Group server as `group-service`.
-- Supply a CA and client certificate/key pair to Location Service. Group and Trip server certificate names must match the configured addresses. For host development use certificates valid for localhost or point the addresses at the corresponding DNS names. Use the exact web origin for `CLIENT_URL`, including the port.
-- Start the existing User and Group services. In separate terminals run the following commands.
+### Prerequisites
+
+- Docker Desktop with Docker Compose.
+- Node.js 22.12+ and npm.
+- Configured root and service environment files.
+- Initialized MongoDB replica set.
+- Valid JWT signing and verification keys.
+- Valid mTLS certificates for inter-service communication.
+
+### Environment configuration
+
+- Run `npm ci`.
+- Copy [the example](.env.example) to `services/location-service/.env` and configure the required environment variables.
+- Point `MONGODB_URI` at a dedicated database on an initialized MongoDB replica set or sharded cluster. The service requires transactions and creates unique and TTL indexes during startup.
+- The root Compose configuration uses the replica set `rs0`. It requires the project's MongoDB keyfile, credentials and replica set initialization.
+- Use the User Service's matching RS256 public key at `shared/keys/public.pem`.
+- Keep private keys and service environment files out of Git.
+- Use Docker service hostnames such as `mongodb`, `group-service` and `trip-service` for container-to-container communication.
+- Use the exact web origin for `CLIENT_URL`, including the port.
+
+### gRPC and mTLS configuration
+
+Group Service exposes its internal membership RPC on port `50052`.
+
+Configure:
+
+- `GROUP_GRPC_PORT`
+- `GROUP_GRPC_CA_PATH`
+- `GROUP_GRPC_SERVER_CERT_PATH`
+- `GROUP_GRPC_SERVER_KEY_PATH`
+
+Keep the existing Group Service client settings for User Service.
+
+Trip Service exposes its internal membership RPC on port `50053`.
+
+Configure:
+
+- `TRIP_GRPC_PORT`
+- `TRIP_GRPC_CA_PATH`
+- `TRIP_GRPC_SERVER_CERT_PATH`
+- `TRIP_GRPC_SERVER_KEY_PATH`
+
+The Trip client validates the Group server as `group-service`.
+
+Location Service connects to both membership services using:
+
+- `GROUP_GRPC_ADDRESS=group-service:50052`
+- `TRIP_GRPC_ADDRESS=trip-service:50053`
+- `GRPC_CA_PATH`
+- `GRPC_CLIENT_CERT_PATH`
+- `GRPC_CLIENT_KEY_PATH`
+
+The root Docker Compose configuration supplies the internal addresses and read-only certificate mounts. Ensure all required certificate files exist before starting the containers.
+
+Group and Trip server certificates must match their expected server identities.
+
+### Docker Compose setup
+
+The root [Docker Compose configuration](../../docker-compose.yml) includes:
+
+- MongoDB
+- RabbitMQ
+- User Service
+- Group Service
+- Trip Service
+- Social Service
+- Location Service
+- Notification Service
+- APISIX API Gateway
+
+All containers communicate through the shared Docker Compose network.
+
+Validate the configuration:
 
 ```sh
-npm run start --workspace=@treksync/trip-service
-npm run start --workspace=@treksync/location-service
-docker compose -f infrastructure/apisix/compose.yaml up -d
+docker compose config --quiet
+```
+
+Build and start the core services required for location sharing:
+
+```sh
+docker compose up -d --build mongodb rabbitmq user-service group-service trip-service location-service
+```
+
+For the complete stack, configure the remaining services and their dependencies before running:
+
+```sh
+docker compose up -d --build
+```
+
+Social media storage requires additional Floci configuration. Location sharing does not depend on Floci.
+
+Check container status:
+
+```sh
+docker compose ps
+```
+
+Check Location Service logs:
+
+```sh
+docker compose logs --tail=100 location-service
+```
+
+Start the frontend in a separate terminal after APISIX is running:
+
+```sh
 npm run dev:web
 ```
 
-The gateway on port 9080 forwards location routes and the WebSocket upgrade to port 5005, Trip to 5003, Group to 3002 and User to 3001. Vite proxies both `/api` and `/location/socket.io`. Check `GET http://localhost:5005/health` for process liveness and `GET http://localhost:5005/ready` for database readiness. Map access also requires both membership services. Use HTTPS and WSS outside local development.
+The separate Location Compose overlay is no longer required. APISIX is managed by the root Docker Compose configuration and must not be started separately using the standalone gateway Compose file.
 
-### Optional container setup
+### Service ports
 
-The [Compose overlay](../../docker-compose.location.yml) provides the service ports and read-only certificate mounts. It uses [Compose's `!override` tag](https://docs.docker.com/reference/compose-file/merge/#replace-value) for the Trip port. Use Compose 2.24.4 or later. Supply the base stack's environment files and the certificates at the mounted paths first. Use container hostnames such as `mongodb` and a replica set member address reachable from the containers. Start APISIX and Vite separately as above.
+| Service | Host port | Internal HTTP port | Internal gRPC port |
+| --- | --- | --- | --- |
+| User Service | 3001 | 3001 | 50051 |
+| Group Service | 3003 | 3002 | 50052 |
+| Trip Service | 3002 | 5003 | 50053 |
+| Social Service | 7000 | 7000 | - |
+| Location Service | 5005 | 5005 | - |
+| Notification Service | 5006 | 5006 | - |
+| APISIX | 9080 | 9080 | - |
+
+Internal gRPC ports are not published to the host.
+
+### API Gateway
+
+APISIX runs on port `9080` and uses Docker service names for upstream routing.
+
+Location Service routes:
+
+- `/api/v1/trips/:tripId/locations`
+- `/api/v1/trips/:tripId/location-sessions`
+- `/api/v1/trips/:tripId/location-points`
+- `/api/v1/location-sessions/*`
+- `/location/socket.io/*`
+
+Vite proxies `/api`, `/location/socket.io` and `/social/socket.io` through APISIX.
+
+### Health checks
+
+Process liveness:
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.location.yml up -d --build user-service group-service trip-service location-service
+curl http://localhost:5005/health
 ```
+
+Database readiness:
+
+```sh
+curl http://localhost:5005/ready
+```
+
+Map access also requires both membership services to be operational. Database readiness alone does not guarantee membership RPC availability.
+
+Use HTTPS and WSS outside local development.
 
 ## Access and data flow
 
@@ -83,9 +217,17 @@ Location writes business events in the same MongoDB transaction as the change. T
 | `location.destination.added` | Creation of a destination or conversion of another point to a destination |
 | `location.arrived` | First confirmed arrival for a point revision |
 
-Keep `LOCATION_PUBLISH_EVENTS=false` until the team confirms the shared contract and consumer bindings. Pending entries accumulate while disabled. Review outstanding entries before enabling delivery with `RABBITMQ_URL` and `LOCATION_PUBLISH_EVENTS=true`. Retries preserve the event ID. Consumers should deduplicate on that ID. The relay marks entries failed after ten unsuccessful attempts.
+Keep `LOCATION_PUBLISH_EVENTS=false` until the team confirms the shared contract and consumer bindings.
+
+The root Docker Compose configuration currently disables Location Service event publishing.
+
+Pending entries accumulate while disabled. Review outstanding entries before enabling delivery with `RABBITMQ_URL` and `LOCATION_PUBLISH_EVENTS=true`. Update the Compose environment override as well when enabling publishing.
+
+Retries preserve the event ID. Consumers should deduplicate on that ID. The relay marks entries failed after ten unsuccessful attempts.
 
 ## Verification
+
+Run from the repository root:
 
 ```sh
 npm test --workspace=@treksync/location-service
@@ -95,3 +237,12 @@ npm run build:web
 ```
 
 The default integration test runs real HTTP, Socket.IO and loopback gRPC handlers with isolated collection doubles and temporary signing keys. To test MongoDB transactions and indexes, set `LOCATION_TEST_MONGODB_URI` to a disposable replica set URI. The test creates and drops its own randomly named database. The publisher retry test uses a fake publisher.
+
+## Current integration status
+
+- Unified Docker Compose configuration prepared.
+- APISIX route configuration prepared.
+- Frontend WebSocket proxy configured.
+- Runtime integration and end-to-end verification pending.
+- Location event publishing disabled until shared event contracts are confirmed.
+- Floci integration is handled separately.
