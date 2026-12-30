@@ -21,6 +21,22 @@ const expenseSchema = new mongoose.Schema(
             required: true,
             min: 0.01
         },
+        category: {
+            type: String,
+            enum: [
+                "Food",
+                "Transport",
+                "Accommodation",
+                "Activities",
+                "Shopping",
+                "Other"
+            ],
+            default: "Other"
+        },
+        expenseDate: {
+            type: Date,
+            default: Date.now
+        },
         paidBy: {
             type: String,
             required: true

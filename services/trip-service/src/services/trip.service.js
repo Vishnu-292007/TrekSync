@@ -55,8 +55,7 @@ export const getTripsByGroup = async (groupId) => {
 };
 
 export const getTripById = async (tripId) => {
-    const trip = await Trip.findById(tripId);
-
+const trip = await Trip.findById(tripId).select("+participantIds");
     if (!trip) {
         const error = new Error("Trip not found");
         error.statusCode = 404;

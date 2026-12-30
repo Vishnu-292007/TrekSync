@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import {
@@ -8,129 +8,259 @@ import {
   CheckCircle2,
   IndianRupee,
   Wallet,
+  RefreshCw,
 } from "lucide-react";
+
+import {
+  getTripBalances,
+  getTripSettlements,
+  createSettlement,
+  confirmSettlement,
+  cancelSettlement,
+} from "../api/settlement.api.js";
+
+import { getTripById } from "../../trips/api/trips.api.js";
+import { getGroupById } from "../../groups/api/groups.api.js";
+import { useAuthStore } from "../../auth/store/auth.store.js";
 
 import "./settlement.css";
 
-const DEMO_MEMBERS = [
-  { id: 1, name: "Member 1", paid: 2500, share: 1500 },
-  { id: 2, name: "Member 2", paid: 1000, share: 1500 },
-  { id: 3, name: "Member 3", paid: 1500, share: 2000 },
-  { id: 4, name: "Member 4", paid: 1500, share: 1500 },
-];
-
-function formatAmount(amount) {
+function formatAmount(paise = 0) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(paise / 100);
 }
 
-function calculateSettlement(members) {
-  const balances = members.map((member) => ({
-    ...member,
-    balance:
-      Math.round(member.paid * 100) -
-      Math.round(member.share * 100),
-  }));
-
-  const totalBalance = balances.reduce(
-    (sum, member) => sum + member.balance,
-    0
-  );
-
-  if (totalBalance !== 0) {
-    return {
-      balances: [],
-      transfers: [],
-      error: "Total contributions and shares do not match.",
-    };
-  }
-
-  const creditors = balances
-    .filter((member) => member.balance > 0)
-    .map((member) => ({
-      ...member,
-      remaining: member.balance,
-    }));
-
-  const debtors = balances
-    .filter((member) => member.balance < 0)
-    .map((member) => ({
-      ...member,
-      remaining: -member.balance,
-    }));
-
-  const transfers = [];
-
-  let creditorIndex = 0;
-  let debtorIndex = 0;
-
-  while (
-    creditorIndex < creditors.length &&
-    debtorIndex < debtors.length
-  ) {
-    const creditor = creditors[creditorIndex];
-    const debtor = debtors[debtorIndex];
-
-    const amount = Math.min(
-      creditor.remaining,
-      debtor.remaining
-    );
-
-    if (amount > 0) {
-      transfers.push({
-        id: `${debtor.id}-${creditor.id}`,
-        from: debtor.name,
-        to: creditor.name,
-        amount: amount / 100,
-      });
-    }
-
-    creditor.remaining -= amount;
-    debtor.remaining -= amount;
-
-    if (creditor.remaining === 0) {
-      creditorIndex++;
-    }
-
-    if (debtor.remaining === 0) {
-      debtorIndex++;
-    }
-  }
-
-  return {
-    balances: balances.map((member) => ({
-      ...member,
-      balance: member.balance / 100,
-    })),
-    transfers,
-    error: "",
-  };
+function getResponseData(response) {
+  return response?.data?.data ?? response?.data ?? response;
 }
 
 function SettlementPage() {
   const { tripId } = useParams();
 
-  const [showDemo, setShowDemo] = useState(false);
+  const user = useAuthStore((state) => state.user);
+  const userId = String(
+    user?._id ?? user?.id ?? user?.userId ?? ""
+  );
+
+  const [balances, setBalances] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
+  const [settlements, setSettlements] = useState([]);
+  const [members, setMembers] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const expensesPath = tripId
     ? `/trips/${encodeURIComponent(tripId)}/expenses`
     : "/trips";
 
-  const totalPaid = DEMO_MEMBERS.reduce(
-    (sum, member) => sum + member.paid,
+  const loadData = useCallback(async () => {
+    if (!tripId) {
+      setError("Trip ID is missing.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const tripResponse = await getTripById(tripId);
+
+      if (!tripResponse?.success || !tripResponse?.data) {
+        throw new Error(
+          tripResponse?.message || "Unable to load trip details."
+        );
+      }
+
+      const trip = tripResponse.data;
+
+      const groupId =
+        trip.groupId?._id ??
+        trip.groupId?.id ??
+        trip.groupId;
+
+      if (!groupId) {
+        throw new Error("Unable to identify the trip group.");
+      }
+
+      const groupResponse = await getGroupById(groupId);
+
+      const groupPayload =
+        groupResponse?.data?.data ??
+        groupResponse?.data ??
+        groupResponse;
+
+      const group = groupPayload?.group ?? groupPayload;
+
+      if (!Array.isArray(group?.members)) {
+        throw new Error("Unable to load group members.");
+      }
+
+      const tripParticipantIds = new Set(
+        [
+          trip.createdBy,
+          ...(trip.participantIds ?? []),
+        ].map(String)
+      );
+
+      const validMembers = group.members.filter(
+        (member) =>
+          member.userId &&
+          tripParticipantIds.has(String(member.userId))
+      );
+
+      const [balanceResponse, settlementResponse] =
+        await Promise.all([
+          getTripBalances(tripId),
+          getTripSettlements(tripId),
+        ]);
+
+      const balanceData = getResponseData(balanceResponse);
+      const settlementData = getResponseData(settlementResponse);
+
+      if (!Array.isArray(balanceData?.balances)) {
+        throw new Error("Unable to load member balances.");
+      }
+
+      const settlementList = Array.isArray(settlementData)
+        ? settlementData
+        : settlementData?.settlements ?? [];
+
+      setMembers(validMembers);
+      setBalances(balanceData.balances);
+      setSuggestions(balanceData.suggestions ?? []);
+      setSettlements(settlementList);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to load settlement information."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [tripId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  function getMemberName(id) {
+    const member = members.find(
+      (item) => String(item.userId) === String(id)
+    );
+
+    return member?.name || String(id || "Unknown member");
+  }
+
+  async function handleCreateSettlement(suggestion) {
+    const actionId = `create-${suggestion.fromUserId}-${suggestion.toUserId}`;
+
+    setActionLoading(actionId);
+    setError("");
+    setSuccess("");
+
+    try {
+      await createSettlement(tripId, {
+        toUserId: suggestion.toUserId,
+        amountPaise: suggestion.amountPaise,
+      });
+
+      setSuccess("Settlement payment request created successfully.");
+
+      await loadData();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to create settlement."
+      );
+    } finally {
+      setActionLoading("");
+    }
+  }
+
+  async function handleConfirmSettlement(settlementId) {
+    setActionLoading(settlementId);
+    setError("");
+    setSuccess("");
+
+    try {
+      await confirmSettlement(settlementId);
+
+      setSuccess("Payment confirmed successfully.");
+
+      await loadData();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to confirm payment."
+      );
+    } finally {
+      setActionLoading("");
+    }
+  }
+
+  async function handleCancelSettlement(settlementId) {
+    setActionLoading(settlementId);
+    setError("");
+    setSuccess("");
+
+    try {
+      await cancelSettlement(settlementId);
+
+      setSuccess("Settlement cancelled successfully.");
+
+      await loadData();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Unable to cancel settlement."
+      );
+    } finally {
+      setActionLoading("");
+    }
+  }
+
+  const totalPaid = balances.reduce(
+    (sum, member) => sum + member.paidPaise,
     0
   );
 
-  const totalShare = DEMO_MEMBERS.reduce(
-    (sum, member) => sum + member.share,
+  const totalShared = balances.reduce(
+    (sum, member) => sum + member.sharePaise,
     0
   );
 
-  const { balances, transfers, error } =
-    calculateSettlement(DEMO_MEMBERS);
+  const pendingSettlements = settlements.filter(
+    (item) => item.status === "pending"
+  );
+
+  const completedSettlements = settlements.filter(
+    (item) => item.status === "settled"
+  );
+
+  if (loading) {
+    return (
+      <div className="settlement-app">
+        <main className="settlement-main">
+          <div className="settlement-empty">
+            <RefreshCw className="mx-auto mb-3 animate-spin" size={28} />
+            <h2>Loading settlement details...</h2>
+            <p>Please wait while we fetch the trip balances.</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="settlement-app">
@@ -139,7 +269,7 @@ function SettlementPage() {
           to={expensesPath}
           className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
         >
-          <ArrowLeft size={17} aria-hidden="true" />
+          <ArrowLeft size={17} />
           Back to Expenses
         </Link>
 
@@ -154,240 +284,347 @@ function SettlementPage() {
           </h1>
 
           <p>
-            Understand how shared expenses can be
-            divided and balanced between group members.
+            View actual trip expenses, member balances and
+            payment settlements.
           </p>
         </section>
 
-        <div className="settlement-demo-note" role="note">
-          <strong>Live settlement is not available yet.</strong>
-
-          <p>
-            Actual member balances and payment settlements
-            are not connected to the backend. The preview
-            below uses sample data only.
-          </p>
+        <div className="my-5 flex justify-end">
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary"
+          >
+            <RefreshCw size={16} />
+            Refresh
+          </button>
         </div>
 
-        {!showDemo ? (
-          <section className="settlement-empty">
-            <span>
-              <IndianRupee
-                size={28}
-                aria-hidden="true"
-              />
-            </span>
+        {error && (
+          <div
+            className="my-4 rounded-lg border border-error p-4 text-error"
+            role="alert"
+          >
+            {error}
+          </div>
+        )}
 
-            <h2>Settlement overview</h2>
+        {success && (
+          <div
+            className="my-4 rounded-lg border border-green-500 p-4 text-green-700"
+            role="status"
+          >
+            {success}
+          </div>
+        )}
+
+        {!error && balances.length === 0 ? (
+          <section className="settlement-empty">
+            <IndianRupee size={28} />
+
+            <h2>No expense balances yet</h2>
 
             <p>
-              Explore an example of how shared expenses
-              can be balanced between trip members.
+              Add expenses to this trip to calculate member
+              balances and settlement suggestions.
             </p>
-
-            <button
-              type="button"
-              className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-dark"
-              onClick={() => setShowDemo(true)}
-            >
-              <Wallet size={17} aria-hidden="true" />
-              View sample settlement
-            </button>
           </section>
         ) : (
           <>
-            <div className="my-5 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-primary">
-                Sample settlement preview
-              </h2>
+            <section className="settlement-summary">
+              <article>
+                <span className="settlement-summary-icon">
+                  <Wallet size={19} />
+                </span>
 
-              <button
-                type="button"
-                className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5"
-                onClick={() => setShowDemo(false)}
-              >
-                Hide preview
-              </button>
-            </div>
+                <p>Total paid</p>
 
-            <div className="settlement-demo-note">
-              Demonstration only. These amounts do not
-              represent actual trip expenses or payment
-              obligations.
-            </div>
+                <h2>{formatAmount(totalPaid)}</h2>
+              </article>
 
-            {error ? (
-              <div
-                className="my-4 rounded-lg border border-error p-4 text-error"
-                role="alert"
-              >
-                {error}
+              <article>
+                <span className="settlement-summary-icon">
+                  <IndianRupee size={19} />
+                </span>
+
+                <p>Total shared</p>
+
+                <h2>{formatAmount(totalShared)}</h2>
+              </article>
+
+              <article>
+                <span className="settlement-summary-icon">
+                  <CheckCircle2 size={19} />
+                </span>
+
+                <p>Trip members</p>
+
+                <h2>{balances.length}</h2>
+              </article>
+            </section>
+
+            <section className="settlement-members">
+              <div className="settlement-section-heading">
+                <div>
+                  <span>GROUP CONTRIBUTIONS</span>
+                  <h2>Member balances</h2>
+                </div>
               </div>
-            ) : (
-              <>
-                <section
-                  className="settlement-summary"
-                  aria-label="Sample settlement summary"
+
+              {balances.map((member) => (
+                <article
+                  className="settlement-member"
+                  key={member.userId}
                 >
-                  <article>
-                    <span className="settlement-summary-icon">
-                      <Wallet
-                        size={19}
-                        aria-hidden="true"
-                      />
-                    </span>
-
-                    <p>Total paid</p>
-
-                    <h2>{formatAmount(totalPaid)}</h2>
-                  </article>
-
-                  <article>
-                    <span className="settlement-summary-icon">
-                      <IndianRupee
-                        size={19}
-                        aria-hidden="true"
-                      />
-                    </span>
-
-                    <p>Total shared</p>
-
-                    <h2>{formatAmount(totalShare)}</h2>
-                  </article>
-
-                  <article>
-                    <span className="settlement-summary-icon">
-                      <CheckCircle2
-                        size={19}
-                        aria-hidden="true"
-                      />
-                    </span>
-
-                    <p>Sample members</p>
-
-                    <h2>{DEMO_MEMBERS.length}</h2>
-                  </article>
-                </section>
-
-                <section className="settlement-members">
-                  <div className="settlement-section-heading">
-                    <div>
-                      <span>GROUP CONTRIBUTIONS</span>
-                      <h2>Sample member balances</h2>
-                    </div>
+                  <div className="settlement-avatar">
+                    {getMemberName(member.userId)
+                      .charAt(0)
+                      .toUpperCase()}
                   </div>
 
-                  {balances.map((member) => (
-                    <article
-                      className="settlement-member"
-                      key={member.id}
+                  <div className="settlement-member-info">
+                    <h3>{getMemberName(member.userId)}</h3>
+
+                    <p>
+                      Paid {formatAmount(member.paidPaise)}
+                      {" · "}
+                      Share {formatAmount(member.sharePaise)}
+                    </p>
+
+                    <p>
+                      Pending outgoing:{" "}
+                      {formatAmount(member.pendingOutgoingPaise)}
+                    </p>
+
+                    <p>
+                      Pending incoming:{" "}
+                      {formatAmount(member.pendingIncomingPaise)}
+                    </p>
+                  </div>
+
+                  <div className="settlement-balance">
+                    <strong
+                      className={
+                        member.shouldReceivePaise > 0
+                          ? "positive"
+                          : member.owesPaise > 0
+                            ? "negative"
+                            : "text-muted"
+                      }
                     >
-                      <div
-                        className="settlement-avatar"
-                        aria-hidden="true"
-                      >
-                        {member.name.charAt(0)}
-                      </div>
+                      {member.shouldReceivePaise > 0
+                        ? "+"
+                        : member.owesPaise > 0
+                          ? "-"
+                          : ""}
 
-                      <div className="settlement-member-info">
-                        <h3>{member.name}</h3>
+                      {formatAmount(
+                        member.shouldReceivePaise ||
+                          member.owesPaise
+                      )}
+                    </strong>
 
-                        <p>
-                          Paid {formatAmount(member.paid)}
-                          {" · "}
-                          Share {formatAmount(member.share)}
-                        </p>
-                      </div>
+                    <span>
+                      {member.shouldReceivePaise > 0
+                        ? "Should receive"
+                        : member.owesPaise > 0
+                          ? "Owes"
+                          : "Balanced"}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </section>
 
-                      <div className="settlement-balance">
-                        <strong
-                          className={
-                            member.balance > 0
-                              ? "positive"
-                              : member.balance < 0
-                                ? "negative"
-                                : "text-muted"
-                          }
-                        >
-                          {member.balance > 0
-                            ? "+"
-                            : member.balance < 0
-                              ? "-"
-                              : ""}
+            <section className="settlement-transfers">
+              <div className="settlement-section-heading">
+                <div>
+                  <span>PAYMENT SUGGESTIONS</span>
+                  <h2>Suggested settlements</h2>
+                </div>
+              </div>
 
-                          {formatAmount(
-                            Math.abs(member.balance)
-                          )}
-                        </strong>
+              {suggestions.length === 0 ? (
+                <div className="settlement-empty">
+                  <CheckCircle2 size={28} />
+
+                  <h3>No outstanding balances.</h3>
+
+                  <p>All trip expenses are currently balanced.</p>
+                </div>
+              ) : (
+                suggestions.map((suggestion, index) => {
+                  const isMyPayment =
+                    String(suggestion.fromUserId) === userId;
+
+                  const actionId =
+                    `create-${suggestion.fromUserId}-${suggestion.toUserId}`;
+
+                  return (
+                    <article
+                      className="settlement-transfer"
+                      key={actionId}
+                    >
+                      <div className="settlement-transfer-person">
+                        <ArrowUpRight size={18} />
 
                         <span>
-                          {member.balance > 0
-                            ? "Gets back"
-                            : member.balance < 0
-                              ? "Owes"
-                              : "Settled"}
+                          {getMemberName(suggestion.fromUserId)}
                         </span>
                       </div>
+
+                      <div className="settlement-transfer-amount">
+                        <strong>
+                          {formatAmount(suggestion.amountPaise)}
+                        </strong>
+
+                        <span>pays</span>
+                      </div>
+
+                      <div className="settlement-transfer-person">
+                        <ArrowDownLeft size={18} />
+
+                        <span>
+                          {getMemberName(suggestion.toUserId)}
+                        </span>
+                      </div>
+
+                      {isMyPayment && (
+                        <button
+                          type="button"
+                          disabled={Boolean(actionLoading)}
+                          onClick={() =>
+                            handleCreateSettlement(suggestion)
+                          }
+                          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        >
+                          {actionLoading === actionId
+                            ? "Creating..."
+                            : "Record payment"}
+                        </button>
+                      )}
                     </article>
-                  ))}
-                </section>
+                  );
+                })
+              )}
+            </section>
 
-                <section className="settlement-transfers">
-                  <div className="settlement-section-heading">
-                    <div>
-                      <span>SIMPLIFIED PAYMENTS</span>
-                      <h2>Example suggested settlements</h2>
+            <section className="settlement-transfers">
+              <div className="settlement-section-heading">
+                <div>
+                  <span>PAYMENT TRACKING</span>
+                  <h2>Pending settlements</h2>
+                </div>
+              </div>
+
+              {pendingSettlements.length === 0 ? (
+                <div className="settlement-empty">
+                  <p>No pending payments.</p>
+                </div>
+              ) : (
+                pendingSettlements.map((item) => (
+                  <article
+                    className="settlement-transfer"
+                    key={item._id}
+                  >
+                    <div className="settlement-transfer-person">
+                      <span>
+                        {getMemberName(item.fromUserId)}
+                      </span>
                     </div>
-                  </div>
 
-                  {transfers.length === 0 ? (
-                    <div className="settlement-empty">
-                      <CheckCircle2
-                        size={28}
-                        aria-hidden="true"
-                      />
+                    <div className="settlement-transfer-amount">
+                      <strong>
+                        {formatAmount(item.amountPaise)}
+                      </strong>
 
-                      <h3>
-                        All sample balances are settled.
-                      </h3>
+                      <span>pays</span>
                     </div>
-                  ) : (
-                    transfers.map((transfer) => (
-                      <article
-                        className="settlement-transfer"
-                        key={transfer.id}
-                      >
-                        <div className="settlement-transfer-person">
-                          <ArrowUpRight
-                            size={18}
-                            aria-hidden="true"
-                          />
 
-                          <span>{transfer.from}</span>
-                        </div>
+                    <div className="settlement-transfer-person">
+                      <span>
+                        {getMemberName(item.toUserId)}
+                      </span>
+                    </div>
 
-                        <div className="settlement-transfer-amount">
-                          <strong>
-                            {formatAmount(transfer.amount)}
-                          </strong>
+                    <div className="flex flex-wrap gap-2">
+                      {String(item.toUserId) === userId && (
+                        <button
+                          type="button"
+                          disabled={Boolean(actionLoading)}
+                          onClick={() =>
+                            handleConfirmSettlement(item._id)
+                          }
+                          className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        >
+                          {actionLoading === item._id
+                            ? "Processing..."
+                            : "Confirm received"}
+                        </button>
+                      )}
 
-                          <span>pays</span>
-                        </div>
+                      {String(item.fromUserId) === userId && (
+                        <button
+                          type="button"
+                          disabled={Boolean(actionLoading)}
+                          onClick={() =>
+                            handleCancelSettlement(item._id)
+                          }
+                          className="rounded-lg border border-error px-3 py-2 text-sm font-semibold text-error disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))
+              )}
+            </section>
 
-                        <div className="settlement-transfer-person">
-                          <ArrowDownLeft
-                            size={18}
-                            aria-hidden="true"
-                          />
+            <section className="settlement-transfers">
+              <div className="settlement-section-heading">
+                <div>
+                  <span>PAYMENT HISTORY</span>
+                  <h2>Completed settlements</h2>
+                </div>
+              </div>
 
-                          <span>{transfer.to}</span>
-                        </div>
-                      </article>
-                    ))
-                  )}
-                </section>
-              </>
-            )}
+              {completedSettlements.length === 0 ? (
+                <div className="settlement-empty">
+                  <p>No completed settlements yet.</p>
+                </div>
+              ) : (
+                completedSettlements.map((item) => (
+                  <article
+                    className="settlement-transfer"
+                    key={item._id}
+                  >
+                    <div className="settlement-transfer-person">
+                      <CheckCircle2 size={18} />
+
+                      <span>
+                        {getMemberName(item.fromUserId)}
+                      </span>
+                    </div>
+
+                    <div className="settlement-transfer-amount">
+                      <strong>
+                        {formatAmount(item.amountPaise)}
+                      </strong>
+
+                      <span>paid to</span>
+                    </div>
+
+                    <div className="settlement-transfer-person">
+                      <span>
+                        {getMemberName(item.toUserId)}
+                      </span>
+                    </div>
+                  </article>
+                ))
+              )}
+            </section>
           </>
         )}
       </main>

@@ -97,8 +97,17 @@ function AddExpensePage() {
           throw new Error("Unable to load group members.");
         }
 
+        const tripParticipantIds = new Set(
+        [
+          tripResponse.data.createdBy,
+          ...(tripResponse.data.participantIds ?? []),
+        ].map(String)
+    );
+
         const validMembers = group.members.filter(
-          (member) => member.userId
+          (member) =>
+          member.userId &&
+          tripParticipantIds.has(String(member.userId))
         );
 
         if (active) {
@@ -214,14 +223,16 @@ function AddExpensePage() {
     }
 
     const expenseData = {
-      description: [
-        formData.title.trim(),
-        formData.description.trim(),
-      ].filter(Boolean).join(" - "),
-      amount,
-      paidBy: formData.paidBy,
-      participants,
-    };
+  description: [
+    formData.title.trim(),
+    formData.description.trim(),
+  ].filter(Boolean).join(" - "),
+  amount,
+  category: formData.category,
+  expenseDate: formData.date,
+  paidBy: formData.paidBy,
+  participants,
+};
 
     try {
       setLoading(true);
