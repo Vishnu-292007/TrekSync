@@ -43,3 +43,39 @@ test("reject remote endpoints and never give a browser the internal Docker addre
     assert.throws(getMediaStorage, { statusCode: 503 });
   }
 });
+
+test("signed upload URLs use the requested expiration", async t => {
+  configure(t, "http://floci:4566", "http://127.0.0.1:4566");
+
+  const url = new URL(await signUpload(media, 300));
+
+  assert.equal(url.searchParams.get("X-Amz-Expires"), "300");
+});
+
+test("closing storage repeatedly is safe", t => {
+  configure(t, "http://floci:4566", "http://127.0.0.1:4566");
+
+  const first = getMediaStorage();
+
+  assert.notEqual(first.client, first.signer);
+
+  closeMediaStorage();
+  assert.doesNotThrow(closeMediaStorage);
+
+  const second = getMediaStorage();
+
+  assert.notEqual(first.client, second.client);
+});
+
+test("native development uses one client and default settings", t => {
+  configure(t, "http://localhost:4566");
+
+  delete process.env.FLOCI_BUCKET;
+  delete process.env.MEDIA_MAX_BYTES;
+
+  const storage = getMediaStorage();
+
+  assert.equal(storage.client, storage.signer);
+  assert.equal(storage.bucket, "treksync-media");
+  assert.equal(storage.maxBytes, 10485760);
+});

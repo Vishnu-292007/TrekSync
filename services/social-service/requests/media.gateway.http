@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TrekSync Media Security Test</title>
+</head>
+<body>
+  <h2>Non-member Media Access Test</h2>
+  <button id="test">Test restricted access</button>
+  <pre id="result">Ready</pre>
+
+  <script type="module">
+    import api from '/src/lib/axios.js';
+
+    const groupId = '6b33d75fede13aa4ce8aa69b';
+    const result = document.getElementById('result');
+
+    document.getElementById('test').onclick = async () => {
+      try {
+        const response = await api.get(
+          `/api/v1/groups/${groupId}/media`
+        );
+
+        result.textContent =
+          `HTTP status: ${response.status}\nSECURITY TEST FAILED`;
+      } catch (error) {
+        const status = error.response?.status;
+
+        result.textContent =
+          `HTTP status: ${status ?? 'Unavailable'}\n` +
+          (status === 403
+            ? 'SECURITY TEST PASSED: Access denied'
+            : 'Unexpected response: Further investigation required');
+      }
+    };
+  </script>
+</body>
+</html>
