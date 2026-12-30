@@ -1,4 +1,3 @@
-
 import { createConsumer } from "../../../../shared/messaging/index.js";
 import Notification from "../models/notification.model.js";
 import { handleNotificationEvent } from "./notification.processor.js";
@@ -10,7 +9,11 @@ export const startNotificationConsumer = async () => {
 
   return createConsumer({
     queue: QUEUE,
-    routingKeys: ["user.registered"],
+    routingKeys: [
+      "user.registered",
+      "group.invitation.created",
+      "group.invitation.responded"
+    ],
     handler: handleNotificationEvent
   });
 };
