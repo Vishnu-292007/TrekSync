@@ -8,6 +8,7 @@ import PointEditor from '../components/PointEditor'
 import { kinds } from '../utils/location.utils'
 import TripMembers from '../components/TripMembers'
 import { useLiveTrip } from '../hooks/useLiveTrip'
+import { usePointPicker } from '../hooks/usePointPicker'
 import './LocationPages.css'
 import './LiveTrip.css'
 
@@ -55,7 +56,10 @@ function TripMap({ tripId, token }) {
   const durations = map ? [...new Set([900, 1800, 3600, map.maxDuration].filter(s => s <= map.maxDuration))] : []
   const chosen = durations.includes(duration) ? duration : durations[0]
   const editPoint = map?.points.find(p => p.id === editing)
-  const finishEdit = () => { setEditing(null); live.refresh() }
+  const picker = usePointPicker()
+  const picking = map?.canManage && (editing === 'new' || !!editPoint)
+  const startEdit = point => { picker.reset(point); setEditing(point?.id ?? 'new') }
+  const finishEdit = () => { picker.reset(); setEditing(null); live.refresh() }
   const selectedMarker = markers.find(m => m.id === selected)
   const arrival = map?.arrivals.find(a => now - Date.parse(a.arrivedAt) < 60000 && map.points.some(p => p.id === a.pointId))
 
@@ -98,16 +102,15 @@ function TripMap({ tripId, token }) {
           </section>
           <section className="live-section">
             <div className="live-row"><h2>Trip points</h2>
-              {map.canManage && <button className="location-text-button" onClick={() => setEditing('new')}><Plus size={15} /> Add point</button>}
+              {map.canManage && !picking && <button className="location-text-button" onClick={() => startEdit()}><Plus size={15} /> Add point</button>}
             </div>
             {!map.points.length && <p>No destinations, meeting points or stops yet.</p>}
-            {map.canManage && (editing === 'new' || editPoint) &&
-              <PointEditor key={editing} tripId={tripId} point={editPoint} done={finishEdit} />}
+            {picking && <PointEditor key={editing} tripId={tripId} point={editPoint} done={finishEdit} picker={picker} />}
             {markers.filter(m => !m.member).map(m => (
               <div className="live-row" key={m.id}>
                 <button className="live-place" onClick={() => setSelected(m.id)}><strong>{m.name}</strong><small>{m.description}</small></button>
-                {map.canManage && <button aria-label={'Edit ' + m.name} className="location-text-button"
-                  onClick={() => setEditing(m.id)}><Pencil size={15} /></button>}
+                {map.canManage && !picking && <button aria-label={'Edit ' + m.name} className="location-text-button"
+                  onClick={() => startEdit(m)}><Pencil size={15} /></button>}
               </div>
             ))}
           </section>
@@ -115,7 +118,9 @@ function TripMap({ tripId, token }) {
         </aside>
         <div className="live-map">
           {arrival && <div className="live-arrival" role="status">You arrived at {map.points.find(p => p.id === arrival.pointId)?.name}.</div>}
-          <LocationMap title="Trip map" locations={markers} location={selectedMarker}
+          <LocationMap title={picking ? 'Tap to place a pin' : 'Trip map'} locations={markers} location={picking ? null : selectedMarker}
+            onPick={picking ? picker.pin : undefined} draft={picking ? picker.place : null}
+            onLocate={picking ? picker.locate : undefined}
             emptyHint="Shared positions and trip points will appear here."
             onSelect={item => setSelected(item.id)} />
         </div>

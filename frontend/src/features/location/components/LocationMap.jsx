@@ -1,13 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { divIcon } from 'leaflet'
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvent } from 'react-leaflet'
 import { AlertTriangle, MapPin, RotateCcw } from 'lucide-react'
 import MapControls from './MapControls'
 import { formatCoordinates, isValidCoordinates } from '../utils/location.utils'
 import 'leaflet/dist/leaflet.css'
 
-function MapViewport({ locations, selected, currentPosition }) {
+function PinPicker({ onPick, draft }) {
+  const map = useMapEvent('click', event => {
+    if (event.originalEvent.target.closest('.location-map-controls, .leaflet-control, .leaflet-popup')) return
+    const { lat, lng } = event.latlng.wrap()
+    onPick({ latitude: lat, longitude: lng })
+  })
+  const coordinates = draft?.coordinates
+  const icon = useMemo(() => locationIcon(true), [])
+  useEffect(() => {
+    if (!coordinates) return
+    const position = [coordinates.latitude, coordinates.longitude]
+    if (!map.getBounds().contains(position) || map.getZoom() < 12) {
+      map.setView(position, Math.max(map.getZoom(), 15))
+    }
+  }, [coordinates, map])
+  return coordinates && <Marker position={[coordinates.latitude, coordinates.longitude]}
+    icon={icon} zIndexOffset={2000} interactive={false} alt="Selected trip point" />
+}
+
+function MapViewport({ locations, selected, currentPosition, picking }) {
   const map = useMap()
   const initialFitDone = useRef(false)
   const validLocations = useMemo(() => locations.filter((item) => isValidCoordinates(item?.coordinates)), [locations])
@@ -27,6 +46,7 @@ function MapViewport({ locations, selected, currentPosition }) {
   const selectedPoint = isValidCoordinates(selected?.coordinates) ? selected.coordinates : null
   const userPoint = isValidCoordinates(currentPosition) ? currentPosition : null
   useEffect(() => {
+    if (picking) return
     if (userPoint) {
       map.setView([userPoint.latitude, userPoint.longitude], Math.max(map.getZoom(), 13), { animate: true })
       return
@@ -51,7 +71,7 @@ function MapViewport({ locations, selected, currentPosition }) {
       const point = validLocations[0].coordinates
       map.setView([point.latitude, point.longitude], 12)
     }
-  }, [map, boundsKey, validLocations, selectedPoint, userPoint])
+  }, [map, boundsKey, validLocations, selectedPoint, userPoint, picking])
 
   return null
 }
@@ -105,6 +125,8 @@ function DestinationMarker({ location, selected, onSelect }) {
 
 export default function LocationMap({
   location,
+  onPick,
+  draft,
   currentPosition,
   onLocate,
   onSelect,
@@ -123,12 +145,12 @@ export default function LocationMap({
       && item.coordinates.longitude === selected.coordinates.longitude)
     return exists ? validLocations : [...validLocations, selected]
   }, [selected, validLocations])
-  const activePosition = selected?.coordinates
+  const activePosition = draft?.coordinates ?? selected?.coordinates
     ?? (isValidCoordinates(currentPosition) ? currentPosition : null)
     ?? validLocations[0]?.coordinates
   const selectedKey = selected?.id ?? selected?._id
     ?? (selected ? `${selected.coordinates.latitude},${selected.coordinates.longitude}` : null)
-  const center = activePosition ? [activePosition.latitude, activePosition.longitude] : null
+  const center = activePosition ? [activePosition.latitude, activePosition.longitude] : onPick ? [20, 0] : null
 
   const tileEvents = useMemo(() => ({
     loading: () => setTileStatus('loading'),
@@ -154,9 +176,9 @@ export default function LocationMap({
         {center ? (
           <>
             <MapContainer
-              className="location-map__leaflet"
+              className={'location-map__leaflet' + (onPick ? ' is-picking' : '')}
               center={center}
-              zoom={validLocations.length > 1 ? 6 : 12}
+              zoom={!activePosition ? 2 : validLocations.length > 1 ? 6 : 12}
               scrollWheelZoom
               keyboard
               zoomControl={false}
@@ -164,10 +186,12 @@ export default function LocationMap({
               preferCanvas={false}
             >
               <MapViewport
+                picking={!!onPick}
                 locations={markerLocations}
                 selected={selected}
                 currentPosition={currentPosition}
               />
+              {onPick && <PinPicker onPick={onPick} draft={draft} />}
               <TileLayer
                 key={tileRetry}
                 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

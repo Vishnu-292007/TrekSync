@@ -2,12 +2,22 @@
 
 Open **Trip details → Live map** at `/trips/:tripId/map`. A member can view the map without sharing their position. Only the trip creator can manage the roster and map points. For pre-existing trips the creator is the only initial participant.
 
+## Choosing a trip point
+
+Select **Add point** and search by destination or address, tap the Leaflet map, or select **Use current location**. Confirm the name, type, order and arrival radius before saving. GPS is a single high-accuracy request on HTTPS or localhost. It does not start live sharing. Address lookup never moves a clicked or GPS pin to a nearby building. A pin can still be named and saved if the lookup fails.
+
+The frontend uses [Photon](https://github.com/komoot/photon#demo-server) for forward and reverse geocoding. The software is Apache 2.0 licensed. Its [OpenStreetMap data](https://www.openstreetmap.org/copyright) is available under the ODbL. Keep the visible contributor credit and license link.
+
+* Vite development defaults to the public demo for occasional interactive testing only. It offers no availability guarantee. Search requires explicit submission. The picker spaces demo requests by at least one second per tab and cancels superseded lookups. This is a client courtesy limit, not a service quota.
+* For production, set `VITE_PHOTON_URL` in the frontend build environment to a dedicated HTTPS Photon base URL. Allow the frontend origin in the server's CORS configuration. Size the instance and apply shared rate limits at its ingress. The production build rejects the demo host. Without a configured provider, map taps and GPS still work but place and address lookup are unavailable.
+* The provider receives submitted searches and selected coordinates, including GPS when requested. No trip ID, bearer token or live location stream goes to Photon. Use a trusted endpoint and avoid retaining precise coordinates in request logs. Vite variables are public, so never put a secret in the URL.
+
 ## Quick demo
 
 1. Use two accounts belonging to the same group. Create or open a planned, ongoing or active trip. In **Trip participants**, the creator adds the second account.
 2. Open the same map in another browser profile as that participant. Sign in normally on both devices.
 3. Select a duration and press **Share live location**. Allow GPS on a secure origin or localhost and keep the tab open. The browser sends the first fix immediately, then at most one fix every five seconds when new positions are available. A stationary device may report less often.
-4. To test an arrival without travelling, use browser geolocation simulation. As creator, use **Add point** to set a meeting point at latitude `13.0827`, longitude `80.2707` and radius `100` m. Supply two accurate observations inside the circle 6–10 seconds apart after creating the point. The arriving user sees a confirmation for one minute. [HTTP examples](requests/location.http) also support manual testing with synthetic coordinates.
+4. To test an arrival without travelling, simulate a browser location of `13.0827, 80.2707`. As creator, select **Add point → Use current location**, choose **Meeting point** and save with a radius of `100` m. Supply two accurate observations inside the circle 6–10 seconds apart after creating the point. The arriving user sees a confirmation for one minute. [HTTP examples](requests/location.http) also support manual testing with synthetic coordinates.
 5. Press **Stop sharing**. Verify the second browser loses the marker. Remove the second participant and verify that reopening the map is denied. A different trip in the same group must have an independent roster.
 
 ## Local setup
