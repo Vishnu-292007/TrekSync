@@ -7,11 +7,14 @@ import {
   useNotificationFeed,
   useUnreadNotificationCount,
 } from '../hooks/useNotifications'
+import { formatUnreadBadge } from '../utils/notifications'
 import NotificationItem from './NotificationItem'
 
 function NotificationBell() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
+  const buttonRef = useRef(null)
+  const popoverRef = useRef(null)
   const countQuery = useUnreadNotificationCount()
   const feedQuery = useNotificationFeed(10, open)
   const markRead = useMarkNotificationRead()
@@ -23,11 +26,16 @@ function NotificationBell() {
   useEffect(() => {
     if (!open) return undefined
 
+    popoverRef.current?.querySelector('button:not(:disabled), a[href]')?.focus()
+
     function handlePointer(event) {
       if (!rootRef.current?.contains(event.target)) setOpen(false)
     }
     function handleKey(event) {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'Escape') {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
     }
 
     document.addEventListener('pointerdown', handlePointer)
@@ -43,6 +51,7 @@ function NotificationBell() {
       <button
         type="button"
         className="notification-button"
+        ref={buttonRef}
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -50,11 +59,11 @@ function NotificationBell() {
         onClick={() => setOpen((value) => !value)}
       >
         <Bell size={20} aria-hidden="true" />
-        {unreadCount > 0 && <span className="notification-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+        {formatUnreadBadge(unreadCount) && <span className="notification-badge" aria-hidden="true">{formatUnreadBadge(unreadCount)}</span>}
       </button>
 
       {open && (
-        <section className="notification-popover" id="notification-popover" role="dialog" aria-label="Recent notifications">
+        <section className="notification-popover" id="notification-popover" ref={popoverRef} role="dialog" aria-label="Recent notifications">
           <div className="notification-popover-heading">
             <div>
               <h2>Notifications</h2>
@@ -104,7 +113,7 @@ function NotificationBell() {
                   notification={notification}
                   compact
                   onNavigate={() => setOpen(false)}
-                  marking={markRead.isPending && markRead.variables === notification._id}
+                  marking={markRead.isPending}
                   onMarkRead={(id) => markRead.mutate(id)}
                 />
               ))}

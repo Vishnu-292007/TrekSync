@@ -1,5 +1,3 @@
-﻿
-import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -11,65 +9,16 @@ import {
 } from "lucide-react";
 
 import GroupCard from "../components/GroupCard.jsx";
-import { getMyGroups } from "../api/groups.api.js";
-import { getGroupsFromResponse } from "../group.utils.js";
+import { scopedGroupPage, useGroups } from "../useGroups.js";
 
 import "../groups.css";
 
-function GroupsPage() {
-  const [groups, setGroups] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [loaded, setLoaded] = useState(false);
-  const requestInFlight = useRef(false);
-
-  // Fetch groups belonging to the logged-in user
-  const handleLoadGroups = useCallback(async (retry = false) => {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-    if (retry) {
-      setLoading(true);
-      setError("");
-      setLoaded(false);
-    }
-
-    try {
-      const result = await getMyGroups();
-
-      const groupList = getGroupsFromResponse(result);
-
-      if (!groupList) {
-        throw new Error(
-          "The Group Service returned an unexpected response."
-        );
-      }
-
-      setGroups(groupList);
-      setLoaded(true);
-    } catch (err) {
-      setGroups([]);
-
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Unable to load groups."
-      );
-    } finally {
-      requestInFlight.current = false;
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => { if (active) handleLoadGroups(); });
-    return () => { active = false; };
-  }, [handleLoadGroups]);
+function GroupsPage({ userId }) {
+  const { data: groups = [], loading, error, loaded, reload } = useGroups("my-groups");
 
   return (
     <div className="groups-app">
-      {/* Navigation */}
-<div className="groups-main">
+      <div className="groups-main">
         {/* Hero Section */}
         <section className="groups-hero">
           <div className="hero-copy">
@@ -157,7 +106,7 @@ function GroupsPage() {
             </span>
           </div>
 
-          {loading && <p className="notice" role="status">Loading your groupsâ€¦</p>}
+          {loading && <p className="notice" role="status">Loading your groups…</p>}
 
           {/* Error Message */}
           {error && (
@@ -166,7 +115,7 @@ function GroupsPage() {
               role="alert"
             >
               {error}
-              <button className="button button-primary" type="button" onClick={() => handleLoadGroups(true)} disabled={loading} aria-busy={loading}>Try again</button>
+              <button className="button button-primary" type="button" onClick={reload} disabled={loading} aria-busy={loading}>Try again</button>
             </div>
           )}
 
@@ -214,6 +163,7 @@ function GroupsPage() {
                 <GroupCard
                   key={group._id ?? group.id}
                   group={group}
+                  userId={userId}
                 />
               ))}
 
@@ -240,9 +190,9 @@ function GroupsPage() {
         </section>
       </div>
 
-      {/* Footer */}
-</div>
+    </div>
   );
 }
 
-export default GroupsPage;
+const GroupsPageRoute = scopedGroupPage(GroupsPage);
+export default GroupsPageRoute;

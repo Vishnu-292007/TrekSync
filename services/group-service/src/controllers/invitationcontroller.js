@@ -17,7 +17,7 @@ const inviteUserController = async (req, res, next) => {
 
         return res.status(201).json({
             success: true,
-            message: "Invitation sent successfully",
+            message: "Invitation created successfully",
             data: invitation
         });
     }

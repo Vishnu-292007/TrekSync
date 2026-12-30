@@ -1,348 +1,97 @@
-# TrekSync - Group Service
+# TrekSync Group Service
 
-## 1. Overview
+Group Service owns groups, roles, invitations, join requests and their MongoDB transactions. The React app uses the shared authenticated Axios client through APISIX on port 9080. The unversioned route is `/api/groups`. Group HTTP listens on 3002, mapped to 3003 on the Compose host. `GET /api/health` returns 200 after startup. The health response does not check the event relay.
 
-The Group Service manages group creation, membership,
-invitations, join requests and group-level permissions.
+See [all 16 REST contracts, methods, request bodies and status codes](../../docs/05-api/API_DOCUMENTATION.md#5-group-service-apis) and the [Notification Service handoff](../../docs/07-development/GROUP_INVITATION_HANDOFF.md).
 
-## 2. Features
+## Authority and data
 
-- Public and private groups.
-- Public group discovery.
-- Group invitations and join requests.
-- Owner, admin and member roles.
-- Ownership transfer.
-- Group capacity enforcement.
-- JWT authentication using RS256.
-- MongoDB transaction support.
-- Automatic cancellation of redundant membership requests.
+Every business route verifies a User Service RS256 bearer token with a finite expiration and an ObjectId `userId`. The server derives the actor from this claim. Success responses include `success`, `message` and, where applicable, `data`. Creation returns 201, other successes 200. Errors return `success: false` and a message. Invalid fields or IDs give 400, failed authentication 401, forbidden access 403, missing resources 404, conflicting state or capacity 409 and bodies over 100 KB 413. Server errors use a generic response.
 
-## 3. Technology Stack
+| Operation | Owner | Admin | Member | Other authenticated user |
+| --- | --- | --- | --- | --- |
+| Create, own list, public discovery | Yes | Yes | Yes | Yes |
+| Details including members | Yes | Yes | Yes | No |
+| Edit details, invite, list and review requests | Yes | Yes | No | No |
+| Delete, assign admin/member, transfer ownership | Yes | No | No | No |
+| Remove another user | Admin or member | Member only | No | No |
+| Leave | Transfer first | Yes | Yes | No |
+| Ask to join | Already joined | Already joined | Already joined | Public and available only |
+| List or respond to invitations | Only as recipient | Only as recipient | Only as recipient | Only as recipient |
 
-| Technology | Purpose |
+The creator starts as owner. Transfer atomically makes the old owner an admin and another existing member the owner. Use current membership roles for authorization. `createdBy` records history. Public discovery omits the roster. Details resolve names through `GetUsersByIds` for authorized members only. A profile outage can leave labels unavailable. Names and descriptions are limited to 100 and 1,000 characters respectively. Capacity is an integer from 2 to 100 and cannot fall below current membership.
+
+### Invitations and join requests
+
+- For email invitations, Group calls User Service `GetUserByEmail` and then `CheckUserExists` over mTLS before starting the write transaction. An ObjectId invitation only needs the second check. A successful RPC with `found=false` means no matching account in that directory. Invalid or unavailable dependencies never authorize a write.
+- Creation rechecks sender role, capacity and nonmembership. A partial unique index prevents a second pending invitation for the same group and recipient. The same session persists the invitation and a single `group.invitation.created` outbox row. The recipient can accept or reject. Pending invitations do not reserve seats.
+- An authenticated nonmember can request a public group once while pending. Only an owner or admin of that group can approve or reject. Approval requires the group to remain public. The requester always comes from the token.
+- Acceptance and approval atomically add a single member, settle the pending record and cancel the other pending path. A group write condition protects the final seat. A rejection adds no member. Deletion removes the group's invitation and request records in the same transaction. No manual cancellation, invitation expiry, or separate members-list endpoint is implemented.
+
+## Runtime and deployment
+
+Use Node 24 or newer, npm workspaces, MongoDB with a writable replica-set primary (`rs0` locally) and pre-provisioned mTLS certificates. Build the Group Dockerfile from the repository root. The runtime is non-root. Mount public trust material, certificates and private keys read-only at deployment. Do not put credentials into the repository or browser.
+
+| Configuration | Meaning |
 | --- | --- |
-| Node.js | Backend runtime |
-| Express.js | HTTP API framework |
-| MongoDB | Database |
-| Mongoose | Database interaction |
-| JSON Web Token | Authentication |
-| Docker | Containerization |
-| Node.js Test Runner | Automated testing |
-| gRPC | Planned internal communication |
+| `PORT`, `MONGO_URI`, `JWT_PUBLIC_KEY_PATH` | Internal HTTP port, dedicated Group database and User signing public key. The local override maps `GROUP_MONGO_URI` to `MONGO_URI` |
+| `USER_GRPC_ADDRESS`, `USER_GRPC_TIMEOUT_MS` | User RPC target `user-service:50051` and per-call deadline, default 3000 ms. User HTTP uses 3001 |
+| `GRPC_CA_PATH`, `GRPC_CLIENT_CERT_PATH`, `GRPC_CLIENT_KEY_PATH` | Outgoing CA bundle and Group client identity for User RPC |
+| `GROUP_GRPC_PORT`, `GROUP_GRPC_CA_PATH`, `GROUP_GRPC_SERVER_CERT_PATH`, `GROUP_GRPC_SERVER_KEY_PATH` | Mandatory client-authenticated server on port 50052 for `ValidateGroupMembership`. See `shared/proto/group.proto` |
+| `GROUP_OUTBOX_ENABLED`, `RABBITMQ_URL` | The relay defaults to false while events accumulate. Set true only after approval and binding. Use a secret URL for the existing RabbitMQ instance |
+| `NODE_ENV` | Use production outside development. Keep logs free of request payloads, credentials and tokens |
 
-## 4. Folder Structure
+Ensure unique pending invitation and join-request indexes and outbox indexes exist before accepting traffic. With automatic index creation disabled, provision them separately. Deploy the consumer before enabling the relay. Review any accumulated invitations first. Delivery is at least once with bounded retries and idempotent consumer requirements. The current consumer handles registrations only. A 201 does not imply a delivered notification.
 
-```text
-group-service/
-â”œâ”€â”€ keys/
-â”‚   â””â”€â”€ public.pem
-â”œâ”€â”€ requests/
-â”œâ”€â”€ src/
-â”‚   â”œâ”€â”€ config/
-â”‚   â”œâ”€â”€ controllers/
-â”‚   â”œâ”€â”€ middleware/
-â”‚   â”œâ”€â”€ models/
-â”‚   â”œâ”€â”€ routes/
-â”‚   â”œâ”€â”€ services/
-â”‚   â”œâ”€â”€ utils/
-â”‚   â”œâ”€â”€ app.js
-â”‚   â””â”€â”€ server.js
-â”œâ”€â”€ tests/
-â”œâ”€â”€ .env.example
-â”œâ”€â”€ .gitignore
-â”œâ”€â”€ Dockerfile
-â”œâ”€â”€ Dockerfile.dockerignore
-â”œâ”€â”€ package.json
-â””â”€â”€ README.md
-```
+## Frontend
 
-## 5. Prerequisites
+Run `npm.cmd run dev:web` from the root. Use the same-origin proxy or set `VITE_DEV_API_PROXY_TARGET` for the development gateway. Only set `VITE_API_BASE_URL` to a trusted gateway because it receives bearer headers. Group pages use account-scoped React Query reads and cancellation. Successful writes invalidate the affected group views, Trips group selector and notifications. The invitations page works independently of the notification feed.
 
-- Node.js 24 LTS.
-- npm.
-- Git.
-- Docker Desktop.
-- MongoDB replica set.
-- User Service public key and valid JWT access tokens.
+## Automated checks
 
-MongoDB must support transactions.
-
-## 6. Environment Variables
-
-Create a `.env` file inside services/group-service.
-
-```env
-PORT=3002
-MONGO_URI=<mongodb-connection-string>
-```
-
-| Variable | Purpose |
-| --- | --- |
-| PORT | HTTP server port |
-| MONGO_URI | MongoDB connection string |
-
-The actual .env file must not be committed to GitHub.
-
-The Group Service uses the User Service public key
-to verify JWT signatures. The private key must remain
-with the User Service.
-
-## 7. Install Dependencies
-
-Run from the TrekSync repository root:
-
-```bash
-npm ci
-```
-
-## 8. Run the Service
-
-Development mode:
-
-```bash
-npm run dev --workspace=@treksync/group-service
-```
-
-Normal mode:
-
-```bash
-npm start --workspace=@treksync/group-service
-```
-
-The service connects to MongoDB before starting
-the HTTP server.
-
-## 9. Port Configuration
-
-| Environment | Address |
-| --- | --- |
-| Local development | localhost:3002 |
-| Team Docker Compose host | localhost:3003 |
-| Docker internal network | group-service:3002 |
-
-## 10. Docker Build
-
-Run from the repository root:
-
-```bash
-docker build -f services/group-service/Dockerfile -t treksync-group-service:1.1 .
-```
-
-The Docker image uses Node.js Alpine and runs
-the application as a non-root user.
-
-Database credentials must be supplied at runtime.
-
-The team Docker Compose configuration is used for
-shared-environment integration.
-
-## 11. Health Check
-
-```bash
-curl http://localhost:3002/api/health
-```
-
-Expected HTTP status: 200 OK.
-
-When using the team's Docker Compose port mapping,
-use localhost:3003 instead.
-
-## 12. API Documentation
-
-The Group Service implements 16 authenticated
-business endpoints.
-
-Base path:
-
-```text
-/api/groups
-```
-
-Detailed endpoint documentation:
-
-[Group Service API Documentation](../../docs/05-api/API_DOCUMENTATION.md#5-group-service-apis)
-
-Protected endpoints require:
-
-```http
-Authorization: Bearer <access_token>
-```
-
-## 13. Automated Testing
-
-The automated tests require a dedicated local MongoDB replica set. The default connection uses port 27018.
-
-Start an isolated test MongoDB container:
-
-```bash
-docker run -d --name treksync-mongo-test -p 127.0.0.1:27018:27017 -v treksync-mongo-test-data:/data/db mongo:8.0 --replSet rs0 --bind_ip_all
-```
-
-If the container already exists, reuse it instead
-of creating another container.
-
-Initialize the replica set on first-time setup:
-
-```bash
-docker exec treksync-mongo-test mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
-```
-
-Wait until the replica set becomes primary.
-
-Run the automated tests from the repository root:
-
-```bash
-npm test --workspace=@treksync/group-service
-```
-
-
-### Test Database Configuration
-
-The common database helper is located at
-`tests/helpers/testDatabase.js`.
-
-The default MongoDB connection is:
-
-```text
-mongodb://127.0.0.1:27018/?replicaSet=rs0&directConnection=true
-```
-
-To configure a different local test connection,
-set the TEST_MONGO_URI environment variable.
-
-PowerShell example:
+Run from the root. Install dependencies with `npm ci` in a clean checkout. Use OpenSSL on PATH or supply `OPENSSL_BIN` for ephemeral certificates. The isolated runner requires a MongoDB 8 server binary on PATH or `MONGOD_BINARY`. It starts a temporary loopback primary and cleans up its own files. HTTP and MongoDB writes are real. User directory lookups use test fixtures over real mTLS. Broker confirmations use a simulated AMQP channel.
 
 ```powershell
-$env:TEST_MONGO_URI = "mongodb://127.0.0.1:27018/?replicaSet=rs0&directConnection=true"
-npm test --workspace=@treksync/group-service
-Remove-Item Env:TEST_MONGO_URI
+npm.cmd run lint
+npm.cmd test --workspace=frontend
+npm.cmd run build:web
+node --test services/user-service/tests/grpc-email-lookup.test.js shared/events/group-notifications/v1/contracts.test.js
+npm.cmd test --workspace=@treksync/notification-service
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\tests\verify-group-invitations.tests.ps1
+node services/group-service/scripts/testReplicaSet.js
+git diff --check
 ```
 
-Safety restrictions:
+Alternatively run `npm.cmd test --workspace=@treksync/group-service` against a dedicated test replica set on 127.0.0.1:27018. The helper accepts only approved database names and local, non-27017 ports with no database path in `TEST_MONGO_URI`. Never point tests at the project database.
 
-- Only local MongoDB addresses are permitted.
-- Port 27017 is prohibited.
-- Only approved test database names are allowed.
-- The URI must not specify a database name.
-- Tests do not use the application MONGO_URI.
+For optional browser checks, use an isolated Playwright Core installation and a local Chrome executable. The first script intercepts all HTTP responses. The second uses separate browser contexts, test-signed tokens, the real local Group API, and an isolated replica set. Profile and notification responses are fixtures.
 
-Always use a dedicated test MongoDB instance.
-
-Test files:
-
-- invitation.rollback.test.js
-- joinrequest.rollback.test.js
-- membership.cancellation.test.js
-
-The tests verify:
-
-- Membership transaction rollback.
-- Invitation cancellation rollback.
-- Join request cancellation rollback.
-- Automatic cancellation in both membership flows.
-- Duplicate membership prevention in those flows.
-
-The current test suite reports five passing tests,
-including the parent cancellation test.
-
-The temporary MongoDB instance is intended only
-for isolated local development and dummy test data.
-It must not be used in production.
-
-## 14. Security
-
-- RS256 JWT signature verification.
-- Role-based authorization.
-- Backend input validation.
-- Group membership verification.
-- MongoDB unique partial indexes.
-- Transaction-based membership operations.
-- Restricted error responses.
-- JSON request body limit of 100 KB.
-- Non-root Docker execution.
-
-## 15. Integration Status
-
-Completed locally:
-
-- Group Service HTTP APIs.
-- MongoDB connectivity.
-- JWT authentication.
-- Role permissions.
-- API and automated testing.
-- Docker build and targeted regression testing.
-
-Pending:
-
-- gRPC client implementation.
-- User existence verification.
-- Mutual TLS configuration.
-- APISIX integration.
-- Valkey integration.
-- Event and notification integration.
-- Full shared-environment integration testing.
-
-## 16. Development Branch
-
-```text
-feature/group-service
+```powershell
+npm.cmd install --prefix .\node_modules\.group-qa --no-save --ignore-scripts playwright-core
+$env:PLAYWRIGHT_CORE_PATH = (Resolve-Path .\node_modules\.group-qa\node_modules\playwright-core).Path
+$env:CHROME_BIN = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+node scripts/tests/group-browser.mjs
+$env:GROUP_BROWSER_TEST = 'true'
+node services/group-service/scripts/testReplicaSet.js
+Remove-Item Env:GROUP_BROWSER_TEST
 ```
 
-Changes should be reviewed before merging into develop.
-## 17. Development Verification - December 26, 2026
+## One live verification workflow
 
-### Verified Locally
+1. Supply the existing, approved service environment files, local CA bundle, JWT public key and client/server mounts referenced by the Compose override. Provide `GROUP_MONGO_URI` privately in the PowerShell process environment. The script checks this variable directly. Ensure the existing `rs0` keyfile volume and primary, User Service, broker and APISIX gateway are available. Use the local APISIX rules that map both Group routes to host port 3003. Keep the relay disabled until the [consumer handoff](../../docs/07-development/GROUP_INVITATION_HANDOFF.md) is complete.
+2. In PowerShell at the root, validate without printing expanded secrets. Start the existing stack and check the non-writing preflight. Use a group and two distinct accounts explicitly authorized for testing. The script's historical default group has no verified ownership. Pass the selected ID explicitly.
 
-- Group Service HTTP server started on port 3002.
-- Group Service gRPC server bound to port 50052 using mTLS.
-- MongoDB 8 development container started successfully.
-- MongoDB connectivity verified.
-- GET /api/health returned HTTP 200.
-- React Vite proxy successfully forwarded requests to Group Service.
-- Protected endpoint returned HTTP 401 when the JWT was missing.
-- Group Service frontend committed on feature/group-service.
+```powershell
+$compose = @('-f', 'docker-compose.yml', '-f', 'docker-compose.local-mtls.yml')
+docker compose @compose config --quiet
+if ($LASTEXITCODE) { throw 'Invalid Compose configuration' }
+docker compose @compose up -d --build mongodb rabbitmq user-service group-service
+if ($LASTEXITCODE) { throw "Service startup failed" }
+# The flow includes preflight checks. Use -VerifyOnly separately for a known registered invitee.
+$group = Read-Host 'Authorized test group ObjectId'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\verify-group-invitations.ps1" -RunInvitationFlow -GroupId $group
+```
 
-### Frontend Features Implemented
-
-- My Groups
-- Create Group
-- Discover Public Groups
-- Group Details
-- Group Members
-- Invite User
-- Pending Invitations
-- Pending Join Requests
-- Group Settings
-- Member Removal
-- Member Role Management
-- Ownership Transfer
-
-### Pending Verification
-
-- Valid JWT login and authenticated group requests.
-- User Service gRPC integration.
-- Invitation and join-request end-to-end workflows.
-- Owner, admin and member permission tests.
-- Transaction-based operations with a MongoDB replica set.
-- Full APISIX gateway integration.
-
-### Local Development Notes
-
-An isolated MongoDB 8 development container is available on
-127.0.0.1:27018.
-
-The development database is currently standalone and does not
-provide transaction support.
-
-Group Service can run directly from the repository root using:
-
-npm run start --workspace=@treksync/group-service
-
-Required environment variables include MONGO_URI, PORT,
-GROUP_GRPC_PORT, GROUP_GRPC_CA_PATH,
-GROUP_GRPC_SERVER_CERT_PATH and GROUP_GRPC_SERVER_KEY_PATH.
-
-The User Service must be configured with compatible JWT signing
-keys and mTLS certificates before end-to-end testing.
-
-Do not commit private keys, access tokens or .env files.
+3. Follow the secure prompts. Only enter `REGISTER` for an approved missing test account. Confirm both RPC checks, separate successful logins, owner/admin role, capacity, nonmembership and no equivalent pending invitation. Only enter `CREATE` for an approved write. Existing invitations must be reviewed separately.
+4. Pause at `ACCEPT`. With the coordinated binding enabled, use approved read-only tools to correlate invitation ID, outbox event ID and the invitee's single unread notification. Check the unread count in a separate signed-in browser profile and confirm the owner cannot list or mark that record read. Without the consumer, verify the pending invitation directly. Leave the notification check blocked.
+5. Enter `ACCEPT` only with approval. Verify accepted status, both fresh membership reads, persistence after reload and member restrictions. For a separate authorized rejection case, leave the invitation pending at the prompt and decline it in the invitee UI. Verify it disappears without membership. Test capacity, unauthorized responses and retries only with authorized fixtures. Do not paste tokens or passwords into logs, commands or reports.

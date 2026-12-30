@@ -36,7 +36,9 @@ test("validates create and update group form constraints", () => {
   const valid = { name: "  Hikers ", description: "  Weekend walks ", visibility: "public", maxMembers: "8" };
   assert.deepEqual(validateGroupInput(valid).value, { ...valid, name: "Hikers", description: "Weekend walks", maxMembers: 8 });
   assert.match(validateGroupInput({ ...valid, name: "  " }).error, /group name/i);
-  assert.match(validateGroupInput({ ...valid, description: "" }).error, /description/i);
+  assert.equal(validateGroupInput({ ...valid, description: "" }).value.description, "");
+  assert.match(validateGroupInput({ ...valid, description: "x".repeat(1001) }).error, /description/i);
+  assert.match(validateGroupInput({ ...valid, visibility: "hidden" }).error, /visibility/i);
   assert.match(validateGroupInput({ ...valid, maxMembers: "1" }).error, /between 2 and 100/i);
   assert.match(validateGroupInput({ ...valid, maxMembers: "1.5" }).error, /whole number/i);
   assert.match(validateGroupInput({ ...valid, maxMembers: "101" }, { editing: true }).error, /between 2 and 100/i);
@@ -69,7 +71,7 @@ test("limits member actions to the same roles allowed by Group Service", () => {
     canChangeRole: false, canTransferOwnership: false, canRemove: false,
   });
   assert.deepEqual(getMemberActions("owner", "member", "owner-id", "owner-id"), {
-    canChangeRole: true, canTransferOwnership: true, canRemove: false,
+    canChangeRole: false, canTransferOwnership: false, canRemove: false,
   });
 });
 

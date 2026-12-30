@@ -43,6 +43,8 @@ joinRequestSchema.index({
     createdAt: -1
 });
 
+joinRequestSchema.index({ requestedBy: 1, status: 1, groupId: 1 });
+
 const JoinRequest = mongoose.model(
     "JoinRequest",
     joinRequestSchema

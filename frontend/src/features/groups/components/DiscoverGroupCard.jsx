@@ -1,52 +1,17 @@
-
-import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useGroupAction } from "../useGroups.js";
 import { Users, UserPlus, LockKeyhole } from "lucide-react";
 
 import { sendJoinRequest } from "../api/groups.api.js";
 
 function DiscoverGroupCard({ group }) {
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [requested, setRequested] = useState(false);
-  const submitting = useRef(false);
-
-  const groupId = group._id ?? group.id;
-
-  const memberCount = Array.isArray(group.members)
-    ? group.members.length
-    : group.memberCount ?? 0;
-
-  async function handleJoinRequest() {
-    if (submitting.current || loading || requested) return;
-    if (!groupId) {
-      setError("This group has an invalid ID.");
-      return;
-    }
-
-    submitting.current = true;
-    setLoading(true);
-    setMessage("");
-    setError("");
-
-    try {
-      const result = await sendJoinRequest(groupId);
-
-      setRequested(true);
-      setMessage(
-        result.message || "Join request submitted successfully."
-      );
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to send join request."
-      );
-    } finally {
-      submitting.current = false;
-      setLoading(false);
-    }
-  }
+  const { submit, pending, error, result } = useGroupAction();
+  const groupId = group._id;
+  const memberCount = group.memberCount;
+  const requested = group.hasPendingRequest;
+  const full = memberCount >= group.maxMembers;
+  const loading = Boolean(pending);
+  const message = result?.message;
 
   return (
     <article className="group-card">
@@ -72,24 +37,24 @@ function DiscoverGroupCard({ group }) {
       <div className="card-bottom">
         <span className="member-count">
           <Users size={14} />
-          {memberCount} members
+          {memberCount} / {group.maxMembers} members
         </span>
       </div>
 
-      <button
-        type="button"
-        className="button button-primary"
-        onClick={handleJoinRequest}
-        disabled={loading || requested}
-        aria-busy={loading}
-      >
-        <UserPlus size={16} />
-        {loading
-          ? "Sending..."
-          : requested
-            ? "Request Sent"
-            : "Request to Join"}
-      </button>
+      {group.isMember ? (
+        <Link className="button button-primary" to={`/groups/${groupId}`}>View group</Link>
+      ) : (
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => submit(groupId, () => sendJoinRequest(groupId))}
+          disabled={loading || requested || full}
+          aria-busy={loading}
+        >
+          <UserPlus size={16} />
+          {loading ? "Sending…" : requested ? "Request sent" : full ? "Group full" : "Request to join"}
+        </button>
+      )}
 
       {message && (
         <p className="notice" role="status">

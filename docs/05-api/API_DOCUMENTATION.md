@@ -152,8 +152,7 @@ membership management, invitations, join requests and access control.
 
 The Group Service internally runs on port 3002.
 
-API Gateway routing and public API versioning are pending
-integration.
+APISIX serves `/api/groups` and its subpaths through port 9080. The Group Compose host port is 3003.
 
 ### 5.2 Authentication
 
@@ -191,8 +190,7 @@ All paths below are relative to `/api/groups`.
 | 15 | PATCH | /:groupId/members/:memberId/role | Owner | 200 |
 | 16 | PATCH | /:groupId/ownership | Owner | 200 |
 
-The `memberId` parameter represents the user's ObjectId,
-not the membership subdocument ID.
+Use the user ObjectId for `memberId`. Member-only group details include the roster with roles. Public discovery returns public summaries with `memberCount`, `isMember` and `hasPendingRequest` for the viewer and omits the roster.
 
 ### 5.4 Create Group
 
@@ -278,9 +276,11 @@ POST /api/groups/:groupId/invitations
 
 ```json
 {
-    "invitedUser": "507f1f77bcf86cd799439013"
+    "email": "traveller@example.invalid"
 }
 ```
+
+Supply exactly one field. The existing `invitedUser` ObjectId is also accepted. Email is normalized before the mTLS lookup. A missing account returns 404. A 201 response confirms a pending invitation and transactional outbox record. Broker delivery is asynchronous. See the [event contract](../07-development/GROUP_INVITATION_HANDOFF.md).
 
 **Respond to invitation:**
 
@@ -301,7 +301,7 @@ Allowed response values:
 
 GET /api/groups/invitations/pending
 
-Only the intended recipient can respond to an invitation.
+The authenticated recipient sees only their own pending invitations. Use the invitation `_id` for responses and the populated `groupId._id` for the group. Only the intended recipient can respond. The response contains the updated status and scalar group ID.
 
 ### 5.7 Join Requests
 
@@ -309,7 +309,7 @@ Only the intended recipient can respond to an invitation.
 
 POST /api/groups/:groupId/join-requests
 
-No request body is required.
+Omit the body or send `{}`. The requester is taken from the verified token. The pending list returns `requestedBy` with `_id` and a display name.
 
 Direct join requests are supported for public groups.
 Private groups require an invitation.

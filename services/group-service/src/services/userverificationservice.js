@@ -7,12 +7,12 @@ function createError(message, statusCode) {
     return error;
 }
 
-const verifyUserExists = async (userId) => {
+const verifyUserExists = async (userId, lookup = checkUserExists) => {
 
     let exists;
 
     try {
-        exists = await checkUserExists(userId.toString());
+        exists = await lookup(userId.toString());
     }
     catch (error) {
 
@@ -43,10 +43,10 @@ const verifyUserExists = async (userId) => {
     return true;
 };
 
-const resolveUserByEmail = async (email) => {
+const resolveUserByEmail = async (email, lookup = getUserByEmail) => {
     let response;
     try {
-        response = await getUserByEmail(email);
+        response = await lookup(email);
     } catch (error) {
         switch (error.code) {
             case grpc.status.INVALID_ARGUMENT:
@@ -75,7 +75,11 @@ const getSafeUserIdentities = async (userIds) => {
         if (!response || !Array.isArray(response.users)) {
             throw createError("Invalid User Service response", 503);
         }
-        return response.users;
+        const requested = new Set(userIds.map(String));
+        return response.users.filter(user =>
+            requested.has(user?.user_id) && typeof user?.display_name === "string" &&
+            user.display_name.trim()
+        );
     } catch (error) {
         if (error.statusCode) throw error;
         throw createError("User information is temporarily unavailable", 503);

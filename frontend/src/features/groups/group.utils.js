@@ -18,27 +18,28 @@ export function getGroupFromResponse(result) {
   return group;
 }
 
-export function validateGroupInput(formData, { editing = false } = {}) {
+export function validateGroupInput(formData) {
   const name = String(formData.name ?? "").trim();
   const description = String(formData.description ?? "").trim();
   const maxMembers = Number(formData.maxMembers);
-  const nameLimit = editing ? 100 : 70;
-  const descriptionLimit = editing ? 1000 : 500;
+  const nameLimit = 100;
+  const descriptionLimit = 1000;
   const minimumMembers = 2;
   const maximumMembers = 100;
 
   if (!name || name.length > nameLimit) {
     return { error: `Enter a group name between 1 and ${nameLimit} characters.` };
   }
-  if ((!editing && !description) || description.length > descriptionLimit) {
-    return { error: editing
-      ? `Description cannot exceed ${descriptionLimit} characters.`
-      : `Enter a description between 1 and ${descriptionLimit} characters.` };
+  if (description.length > descriptionLimit) {
+    return { error: `Description cannot exceed ${descriptionLimit} characters.` };
+  }
+  if (!["public", "private"].includes(formData.visibility)) {
+    return { error: "Choose public or private visibility." };
   }
   if (!Number.isInteger(maxMembers) || maxMembers < minimumMembers || maxMembers > maximumMembers) {
     return { error: `Choose a whole number between ${minimumMembers} and ${maximumMembers} travellers.` };
   }
-  return { value: { ...formData, name, description, maxMembers } };
+  return { value: { name, description, maxMembers, visibility: formData.visibility } };
 }
 
 export function getGroupPermissions(group, userId) {
@@ -60,8 +61,8 @@ export function getMemberActions(viewerRole, targetRole, targetId, viewerId) {
   const targetIsOwner = targetRole === "owner";
   const targetIsSelf = String(targetId) === String(viewerId);
   return {
-    canChangeRole: isOwner && !targetIsOwner,
-    canTransferOwnership: isOwner && !targetIsOwner,
+    canChangeRole: isOwner && !targetIsOwner && !targetIsSelf,
+    canTransferOwnership: isOwner && !targetIsOwner && !targetIsSelf,
     canRemove: isAdmin && !targetIsOwner && !targetIsSelf &&
       (isOwner || targetRole === "member"),
   };
