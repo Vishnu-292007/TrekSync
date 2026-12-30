@@ -1,20 +1,12 @@
-/**
- * Location Service has no implementation or APISIX route in this repository.
- * Keep this boundary explicit so a future integration can add verified paths
- * here without leaking endpoint assumptions into UI components.
- */
+import api from '../../../lib/axios.js'
+
 export class LocationServiceUnavailableError extends Error {
-  constructor(message = 'Location Service is not available through the application gateway yet.') {
+  constructor(message = 'Destination search is unavailable. Open a trip to see its shared locations.') {
     super(message)
     this.name = 'LocationServiceUnavailableError'
     this.status = 503
   }
 }
-
-export const locationApiAvailability = Object.freeze({
-  available: false,
-  reason: 'No Location Service routes are configured in APISIX.',
-})
 
 export function getLocationErrorMessage(error, resource = 'location data') {
   const status = error?.response?.status ?? error?.status
@@ -36,8 +28,24 @@ export async function getLocationDetails() {
   throw new LocationServiceUnavailableError()
 }
 
-export async function getTripLocations() {
-  throw new LocationServiceUnavailableError(
-    'Trip locations are unavailable because the Trip Service is not routed through APISIX and no itinerary location API is configured.',
-  )
+const tripPath = id => '/api/v1/trips/' + encodeURIComponent(id)
+const sessionPath = id => '/api/v1/location-sessions/' + encodeURIComponent(id)
+const data = response => response.data.data
+
+export const getTripLocations = (id, signal) => api.get(tripPath(id) + '/locations', { signal }).then(data)
+export const startSharing = (id, body) => api.post(tripPath(id) + '/location-sessions', body).then(data)
+export const sendFix = (id, body) => api.post(sessionPath(id) + '/update', body).then(data)
+export const addPoint = (id, body) => api.post(tripPath(id) + '/location-points', body).then(data)
+export const changePoint = (id, pointId, body) => api.patch(tripPath(id) + '/location-points/' + pointId, body).then(data)
+export const deletePoint = (id, pointId) => api.delete(tripPath(id) + '/location-points/' + pointId)
+export const getParticipants = id => api.get(tripPath(id) + '/participants').then(data)
+export const addParticipant = (id, userId) => api.post(tripPath(id) + '/participants', { userId })
+export const removeParticipant = (id, userId) => api.delete(tripPath(id) + '/participants/' + encodeURIComponent(userId))
+
+// Keep the original identity during logout and let the request finish on page exit.
+export async function stopSharing(sessionId, token) {
+  const response = await fetch(sessionPath(sessionId) + '/stop', {
+    method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + token },
+  })
+  if (!response.ok) throw new Error('Stop not confirmed')
 }

@@ -6,7 +6,7 @@ import LocationMap from '../components/LazyLocationMap'
 import LocationSearch from '../components/LocationSearch'
 import { useGeolocation } from '../hooks/useGeolocation'
 import { useLocations } from '../hooks/useLocations'
-import { getLocationErrorMessage, locationApiAvailability } from '../api/location.api'
+import { getLocationErrorMessage } from '../api/location.api'
 import './LocationPages.css'
 
 export default function ExploreLocationsPage() {
@@ -76,7 +76,7 @@ export default function ExploreLocationsPage() {
           {!submittedSearch && (
             <div className="location-unavailable-card">
               <span className="location-unavailable-card__icon"><MapPin size={20} /></span>
-              <div><strong>Destination search is not connected yet</strong><p>{locationApiAvailability.reason} No destination catalogue API is implemented, so there are no results to display.</p></div>
+              <div><strong>Destination search is unavailable</strong><p>Open a trip and select Live map to see shared positions and trip points.</p></div>
             </div>
           )}
 

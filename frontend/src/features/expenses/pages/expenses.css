@@ -437,3 +437,165 @@
     font-size: 13px;
   }
 }
+
+.expense-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.expense-item-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid #e7e9df;
+  border-radius: 8px;
+  background: #fffefa;
+  color: #315b43;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.expense-item-actions button:last-child {
+  color: #b5473e;
+}
+
+.expense-item-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.expense-edit-card {
+  margin-top: 25px;
+  padding: 22px;
+  border: 1px solid #e7e9df;
+  border-radius: 15px;
+  background: #fffefa;
+}
+
+.expense-edit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.expense-edit-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.expense-edit-heading button {
+  padding: 6px;
+  color: #64705f;
+}
+
+.expense-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.expense-edit-field label {
+  color: #465344;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.expense-edit-field input,
+.expense-edit-field select {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid #dfe4d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #26372b;
+  font-size: 14px;
+  outline: none;
+}
+
+.expense-edit-field input:focus,
+.expense-edit-field select:focus {
+  border-color: #315b43;
+}
+
+.expense-edit-field input:disabled,
+.expense-edit-field select:disabled {
+  opacity: 0.6;
+}
+
+.expense-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.expense-save-button,
+.expense-cancel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.expense-save-button {
+  background: #315b43;
+  color: white;
+}
+
+.expense-cancel-button {
+  border: 1px solid #dfe4d8;
+  color: #465344;
+}
+
+.expense-edit-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.expenses-success {
+  margin-top: 18px;
+  padding: 13px 15px;
+  border: 1px solid #c9e5cd;
+  border-radius: 9px;
+  background: #eff8ef;
+  color: #315b43;
+  font-size: 13px;
+}
+
+.expense-category {
+  margin-top: 4px;
+  color: #45664c !important;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .expense-item {
+    flex-wrap: wrap;
+  }
+
+  .expense-item-details {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .expense-item-amount {
+    margin-left: 53px;
+    align-items: flex-start;
+  }
+
+  .expense-item-actions {
+    width: 100%;
+    margin-left: 53px;
+  }
+}

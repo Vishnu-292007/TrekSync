@@ -1,5 +1,7 @@
+
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   ArrowLeft,
@@ -8,12 +10,30 @@ import {
   Plus,
   Receipt,
   Wallet,
+  Pencil,
+  Trash2,
+  X,
+  Save,
 } from "lucide-react";
 
-import { getExpensesByTrip } from "../api/expenses.api.js";
+import {
+  getExpensesByTrip,
+  updateExpense,
+  deleteExpense,
+} from "../api/expenses.api.js";
+
 import { useAuthStore } from "../../auth/store/auth.store.js";
 
 import "./expenses.css";
+
+const categories = [
+  "Food",
+  "Transport",
+  "Accommodation",
+  "Activities",
+  "Shopping",
+  "Other",
+];
 
 function getExpenseList(result) {
   const data = result?.data ?? result;
@@ -23,6 +43,11 @@ function getExpenseList(result) {
   if (Array.isArray(data?.data)) return data.data;
 
   return null;
+}
+
+function getId(value) {
+  if (!value) return "";
+  return String(value._id ?? value.id ?? value);
 }
 
 function formatAmount(amount) {
@@ -55,13 +80,26 @@ function formatDate(date) {
   });
 }
 
-function getPayerName(expense, userId) {
-  const payerId =
-    expense.paidBy?._id ??
-    expense.paidBy?.id ??
-    expense.paidBy;
+function toInputDate(date) {
+  if (!date) return "";
 
-  if (payerId && String(payerId) === String(userId)) {
+  const parsed = new Date(date);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return [
+    parsed.getFullYear(),
+    String(parsed.getMonth() + 1).padStart(2, "0"),
+    String(parsed.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function getPayerName(expense, userId) {
+  const payerId = getId(expense.paidBy);
+
+  if (payerId && payerId === String(userId)) {
     return "You";
   }
 
@@ -83,9 +121,23 @@ function getErrorMessage(error, fallback) {
 
 function ExpensesPage() {
   const { tripId } = useParams();
+  const queryClient = useQueryClient();
 
   const user = useAuthStore((state) => state.user);
-  const userId = user?._id ?? user?.id;
+  const userId = user?._id ?? user?.id ?? user?.userId;
+
+  const [editingExpense, setEditingExpense] = useState(null);
+
+  const [editForm, setEditForm] = useState({
+    description: "",
+    amount: "",
+    category: "Other",
+    expenseDate: "",
+  });
+
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
 
   const expensesQuery = useQuery({
     queryKey: ["expenses", userId, tripId],
@@ -108,6 +160,183 @@ function ExpensesPage() {
   });
 
   const expenses = expensesQuery.data ?? [];
+
+  function openEditExpense(expense) {
+    setEditingExpense(expense);
+
+    setEditForm({
+      description:
+        expense.description || expense.title || "",
+      amount: String(expense.amount ?? ""),
+      category: categories.includes(expense.category)
+        ? expense.category
+        : "Other",
+      expenseDate: toInputDate(
+        expense.expenseDate ||
+        expense.date ||
+        expense.createdAt
+      ),
+    });
+
+    setActionError("");
+    setActionSuccess("");
+  }
+
+  function closeEditExpense() {
+    if (actionLoading) return;
+
+    setEditingExpense(null);
+    setActionError("");
+  }
+
+  function handleEditChange(event) {
+    const { name, value } = event.target;
+
+    setEditForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  }
+
+  async function handleUpdateExpense(event) {
+    event.preventDefault();
+
+    if (!editingExpense || actionLoading) return;
+
+    setActionError("");
+    setActionSuccess("");
+
+    const amount = Number(editForm.amount);
+
+    if (
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      !/^\d+(\.\d{1,2})?$/.test(editForm.amount)
+    ) {
+      setActionError(
+        "Enter a valid amount with up to two decimal places."
+      );
+      return;
+    }
+
+    if (
+      !editForm.description.trim() ||
+      !editForm.expenseDate
+    ) {
+      setActionError(
+        "Description and expense date are required."
+      );
+      return;
+    }
+
+    const paidBy = getId(editingExpense.paidBy);
+
+    const participants = (
+      editingExpense.participants ?? []
+    ).map(getId).filter(Boolean);
+
+    if (!paidBy || participants.length === 0) {
+      setActionError(
+        "Existing payer or participant information is unavailable. The expense cannot be edited safely."
+      );
+      return;
+    }
+
+    const expenseId = getId(editingExpense);
+
+    if (!expenseId) {
+      setActionError("Expense ID is missing.");
+      return;
+    }
+
+    const expenseData = {
+      description: editForm.description.trim(),
+      amount,
+      category: editForm.category,
+      expenseDate: editForm.expenseDate,
+      paidBy,
+      participants,
+    };
+
+    setActionLoading(true);
+
+    try {
+      const response = await updateExpense(
+        expenseId,
+        expenseData
+      );
+
+      if (response?.success === false) {
+        throw new Error(
+          response.message || "Unable to update expense."
+        );
+      }
+
+      await queryClient.invalidateQueries({
+        queryKey: ["expenses", userId, tripId],
+      });
+
+      setEditingExpense(null);
+      setActionSuccess("Expense updated successfully.");
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          "Unable to update expense."
+        )
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleDeleteExpense(expense) {
+    const expenseId = getId(expense);
+
+    if (!expenseId || actionLoading) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this expense?"
+    );
+
+    if (!confirmed) return;
+
+    setActionLoading(true);
+    setActionError("");
+    setActionSuccess("");
+
+    try {
+      const response = await deleteExpense(expenseId);
+
+      if (response?.success === false) {
+        throw new Error(
+          response.message || "Unable to delete expense."
+        );
+      }
+
+      await queryClient.invalidateQueries({
+        queryKey: ["expenses", userId, tripId],
+      });
+
+      if (
+        editingExpense &&
+        getId(editingExpense) === expenseId
+      ) {
+        setEditingExpense(null);
+      }
+
+      setActionSuccess("Expense deleted successfully.");
+    } catch (error) {
+      setActionError(
+        getErrorMessage(
+          error,
+          "Unable to delete expense."
+        )
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  }
 
   const loading = Boolean(
     userId && tripId && expensesQuery.isPending
@@ -272,6 +501,138 @@ function ExpensesPage() {
 
         {loaded && (
           <>
+            {actionError && (
+              <div className="expenses-error" role="alert">
+                {actionError}
+              </div>
+            )}
+
+            {actionSuccess && (
+              <div
+                className="expenses-success"
+                role="status"
+              >
+                {actionSuccess}
+              </div>
+            )}
+
+            {editingExpense && (
+              <section className="expense-edit-card">
+                <div className="expense-edit-heading">
+                  <h2>Edit expense</h2>
+
+                  <button
+                    type="button"
+                    onClick={closeEditExpense}
+                    disabled={actionLoading}
+                    aria-label="Close edit form"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={handleUpdateExpense}
+                  aria-busy={actionLoading}
+                >
+                  <div className="expense-edit-field">
+                    <label htmlFor="edit-expense-description">
+                      Description
+                    </label>
+
+                    <input
+                      id="edit-expense-description"
+                      name="description"
+                      value={editForm.description}
+                      onChange={handleEditChange}
+                      maxLength={200}
+                      required
+                      disabled={actionLoading}
+                    />
+                  </div>
+
+                  <div className="expense-edit-field">
+                    <label htmlFor="edit-expense-amount">
+                      Amount (INR)
+                    </label>
+
+                    <input
+                      id="edit-expense-amount"
+                      name="amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={editForm.amount}
+                      onChange={handleEditChange}
+                      required
+                      disabled={actionLoading}
+                    />
+                  </div>
+
+                  <div className="expense-edit-field">
+                    <label htmlFor="edit-expense-category">
+                      Category
+                    </label>
+
+                    <select
+                      id="edit-expense-category"
+                      name="category"
+                      value={editForm.category}
+                      onChange={handleEditChange}
+                      disabled={actionLoading}
+                    >
+                      {categories.map((category) => (
+                        <option
+                          key={category}
+                          value={category}
+                        >
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="expense-edit-field">
+                    <label htmlFor="edit-expense-date">
+                      Expense date
+                    </label>
+
+                    <input
+                      id="edit-expense-date"
+                      name="expenseDate"
+                      type="date"
+                      value={editForm.expenseDate}
+                      onChange={handleEditChange}
+                      required
+                      disabled={actionLoading}
+                    />
+                  </div>
+
+                  <div className="expense-edit-actions">
+                    <button
+                      type="submit"
+                      className="expense-save-button"
+                      disabled={actionLoading}
+                    >
+                      <Save size={16} />
+                      {actionLoading
+                        ? "Saving..."
+                        : "Save changes"}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="expense-cancel-button"
+                      onClick={closeEditExpense}
+                      disabled={actionLoading}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+
             <section
               className="expenses-summary"
               aria-label="Expense summary"
@@ -308,10 +669,7 @@ function ExpensesPage() {
 
               <article className="expenses-summary-card">
                 <span className="expenses-summary-icon">
-                  <CalendarDays
-                    size={19}
-                    aria-hidden="true"
-                  />
+                  <CalendarDays size={19} aria-hidden="true" />
                 </span>
 
                 <p>Pending amount</p>
@@ -423,8 +781,8 @@ function ExpensesPage() {
 
                       <div className="expense-item-details">
                         <h3>
-                          {expense.title ||
-                            expense.description ||
+                          {expense.description ||
+                            expense.title ||
                             "Trip expense"}
                         </h3>
 
@@ -435,10 +793,17 @@ function ExpensesPage() {
 
                         <span>
                           {formatDate(
+                            expense.expenseDate ||
                             expense.date ||
-                              expense.createdAt
+                            expense.createdAt
                           )}
                         </span>
+
+                        {expense.category && (
+                          <span className="expense-category">
+                            {expense.category}
+                          </span>
+                        )}
                       </div>
 
                       <div className="expense-item-amount">
@@ -461,6 +826,34 @@ function ExpensesPage() {
                         >
                           {expense.status || "Recorded"}
                         </span>
+                      </div>
+
+                      <div className="expense-item-actions">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openEditExpense(expense)
+                          }
+                          disabled={actionLoading}
+                          title="Edit expense"
+                          aria-label="Edit expense"
+                        >
+                          <Pencil size={16} />
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDeleteExpense(expense)
+                          }
+                          disabled={actionLoading}
+                          title="Delete expense"
+                          aria-label="Delete expense"
+                        >
+                          <Trash2 size={16} />
+                          Delete
+                        </button>
                       </div>
                     </article>
                   ))}

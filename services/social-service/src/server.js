@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import app from "./app.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { closeGroupClient } from "./grpc/groupClient.js";
+import { closeMediaStorage } from "./config/mediaStorage.js";
 import { initializeSocket } from "./socket/index.js";
 
 dotenv.config({
@@ -15,6 +16,7 @@ dotenv.config({
 async function closeConnections() {
   try {
     closeGroupClient();
+    closeMediaStorage();
   } finally {
     await disconnectDB();
   }

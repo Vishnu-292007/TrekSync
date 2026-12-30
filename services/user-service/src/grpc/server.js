@@ -103,12 +103,13 @@ export const getUsersByIds = async (call, callback) => {
     }
 
     const users = await User.find({ _id: { $in: [...new Set(userIds)] } })
-      .select("_id name")
+      .select("_id name profileImage")
       .lean();
     return callback(null, {
       users: users.map((user) => ({
         user_id: String(user._id),
         display_name: user.name,
+        profile_image: user.profileImage || "",
       })),
     });
   } catch (error) {

@@ -36,6 +36,7 @@ message GetUsersByIdsRequest {
 message UserIdentity {
   string user_id = 1;
   string display_name = 2;
+  string profile_image = 3;
 }
 
 message GetUsersByIdsResponse {

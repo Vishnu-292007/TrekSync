@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -8,9 +9,12 @@ import {
   IndianRupee,
   Receipt,
   Wallet,
+  Users,
 } from "lucide-react";
 
 import { createExpense } from "../api/expenses.api.js";
+import { getTripById } from "../../trips/api/trips.api.js";
+import { getGroupById } from "../../groups/api/groups.api.js";
 import { useAuthStore } from "../../auth/store/auth.store.js";
 
 import "./add-expense.css";
@@ -31,23 +35,121 @@ function AddExpensePage() {
   const queryClient = useQueryClient();
 
   const user = useAuthStore((state) => state.user);
-  const userId = user?._id ?? user?.id;
+  const userId = user?._id ?? user?.id ?? user?.userId;
 
-  const [formData, setFormData] = useState(() => ({
+  const [formData, setFormData] = useState({
     title: "",
     amount: "",
     category: "Food",
     description: "",
     paidBy: "",
     date: getTodayDate(),
-  }));
+  });
 
+  const [members, setMembers] = useState([]);
+  const [participants, setParticipants] = useState([]);
+  const [loadingMembers, setLoadingMembers] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const expensesPath = tripId
     ? `/trips/${encodeURIComponent(tripId)}/expenses`
     : "/trips";
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMembers() {
+      setLoadingMembers(true);
+      setError("");
+
+      try {
+        if (!tripId) {
+          throw new Error("Trip ID is missing.");
+        }
+
+        const tripResponse = await getTripById(tripId);
+
+        if (!tripResponse?.success || !tripResponse?.data) {
+          throw new Error(
+            tripResponse?.message || "Unable to load trip details."
+          );
+        }
+
+        const groupId =
+          tripResponse.data.groupId?._id ??
+          tripResponse.data.groupId?.id ??
+          tripResponse.data.groupId;
+
+        if (!groupId) {
+          throw new Error("Unable to identify the trip group.");
+        }
+
+        const groupResponse = await getGroupById(groupId);
+        const payload =
+          groupResponse?.data?.data ??
+          groupResponse?.data ??
+          groupResponse;
+
+        const group = payload?.group ?? payload;
+
+        if (!Array.isArray(group?.members)) {
+          throw new Error("Unable to load group members.");
+        }
+
+        const tripParticipantIds = new Set(
+        [
+          tripResponse.data.createdBy,
+          ...(tripResponse.data.participantIds ?? []),
+        ].map(String)
+    );
+
+        const validMembers = group.members.filter(
+          (member) =>
+          member.userId &&
+          tripParticipantIds.has(String(member.userId))
+        );
+
+        if (active) {
+          setMembers(validMembers);
+
+          const currentUserId = String(userId ?? "");
+
+          setParticipants(
+            validMembers.map((member) => String(member.userId))
+          );
+
+          setFormData((previous) => ({
+            ...previous,
+            paidBy: validMembers.some(
+              (member) =>
+                String(member.userId) === currentUserId
+            )
+              ? currentUserId
+              : "",
+          }));
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+              err.message ||
+              "Unable to load group members."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoadingMembers(false);
+        }
+      }
+    }
+
+    loadMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [tripId, userId]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -58,6 +160,14 @@ function AddExpensePage() {
     }));
   }
 
+  function handleParticipantChange(memberId, checked) {
+    setParticipants((previous) =>
+      checked
+        ? [...previous, memberId]
+        : previous.filter((id) => id !== memberId)
+    );
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -66,16 +176,17 @@ function AddExpensePage() {
     setError("");
 
     if (!userId) {
-      setError(
-        "Unable to retrieve your account details. Please sign in again."
-      );
+      setError("Unable to retrieve your account details. Please sign in again.");
       return;
     }
 
     if (!tripId) {
-      setError(
-        "Please select a trip before adding an expense."
-      );
+      setError("Please select a trip before adding an expense.");
+      return;
+    }
+
+    if (loadingMembers || members.length === 0) {
+      setError("Group members are not available.");
       return;
     }
 
@@ -87,54 +198,46 @@ function AddExpensePage() {
     const amount = Number(formData.amount);
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError(
-        "Please enter a valid amount greater than zero."
-      );
+      setError("Please enter a valid amount greater than zero.");
       return;
     }
 
     if (!/^\d+(\.\d{1,2})?$/.test(formData.amount)) {
-      setError(
-        "Please enter an amount with no more than two decimal places."
-      );
+      setError("Please enter an amount with no more than two decimal places.");
       return;
     }
 
-    if (!formData.paidBy.trim()) {
-      setError("Please specify who paid for this expense.");
+    if (!formData.paidBy) {
+      setError("Please select who paid for this expense.");
       return;
     }
 
-    if (!formData.date) {
-      setError("Expense date is required.");
+    if (!participants.includes(formData.paidBy)) {
+      setError("The payer must also be included in the participants.");
       return;
     }
 
-    const expenseDate = new Date(
-      `${formData.date}T00:00:00`
-    );
-
-    if (Number.isNaN(expenseDate.getTime())) {
-      setError("Please enter a valid expense date.");
+    if (participants.length === 0) {
+      setError("Select at least one participant.");
       return;
     }
 
     const expenseData = {
-      title: formData.title.trim(),
-      amount,
-      category: formData.category,
-      description: formData.description.trim(),
-      paidBy: formData.paidBy.trim(),
-      date: expenseDate.toISOString(),
-    };
+  description: [
+    formData.title.trim(),
+    formData.description.trim(),
+  ].filter(Boolean).join(" - "),
+  amount,
+  category: formData.category,
+  expenseDate: formData.date,
+  paidBy: formData.paidBy,
+  participants,
+};
 
     try {
       setLoading(true);
 
-      const response = await createExpense(
-        tripId,
-        expenseData
-      );
+      const response = await createExpense(tripId, expenseData);
 
       if (response?.success === false) {
         throw new Error(
@@ -146,9 +249,7 @@ function AddExpensePage() {
         queryKey: ["expenses", userId, tripId],
       });
 
-      navigate(expensesPath, {
-        replace: true,
-      });
+      navigate(expensesPath, { replace: true });
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -195,40 +296,13 @@ function AddExpensePage() {
 
             <div>
               <h2>Expense information</h2>
-
-              <p>
-                Enter the details of your trip expense.
-              </p>
+              <p>Enter the details of your trip expense.</p>
             </div>
           </div>
 
-          <form
-            onSubmit={handleSubmit}
-            aria-busy={loading}
-          >
-            {!userId && (
-              <div
-                className="add-expense-error"
-                role="alert"
-              >
-                Unable to retrieve your account details.
-                Please sign out and sign in again.
-              </div>
-            )}
-
-            {!tripId && (
-              <div
-                className="add-expense-error"
-                role="alert"
-              >
-                Please select a trip before adding an expense.
-              </div>
-            )}
-
+          <form onSubmit={handleSubmit} aria-busy={loading}>
             <div className="add-expense-field">
-              <label htmlFor="expense-title">
-                Expense Title
-              </label>
+              <label htmlFor="expense-title">Expense Title</label>
 
               <input
                 id="expense-title"
@@ -245,10 +319,7 @@ function AddExpensePage() {
             <div className="add-expense-form-row">
               <div className="add-expense-field">
                 <label htmlFor="expense-amount">
-                  <IndianRupee
-                    size={15}
-                    aria-hidden="true"
-                  />
+                  <IndianRupee size={15} />
                   Amount (INR)
                 </label>
 
@@ -268,9 +339,7 @@ function AddExpensePage() {
               </div>
 
               <div className="add-expense-field">
-                <label htmlFor="expense-category">
-                  Category
-                </label>
+                <label htmlFor="expense-category">Category</label>
 
                 <select
                   id="expense-category"
@@ -290,41 +359,82 @@ function AddExpensePage() {
             </div>
 
             <div className="add-expense-field">
-              <label htmlFor="expense-paid-by">
-                Paid By
-              </label>
+              <label htmlFor="expense-paid-by">Paid By</label>
 
-              <input
+              <select
                 id="expense-paid-by"
                 name="paidBy"
                 value={formData.paidBy}
                 onChange={handleChange}
-                placeholder="Enter payer name or user ID"
-                disabled={loading}
+                disabled={loading || loadingMembers}
                 required
-              />
-
-              <button
-                type="button"
-                className="mt-2 self-start text-sm font-semibold text-primary underline"
-                disabled={loading || !userId}
-                onClick={() =>
-                  setFormData((previous) => ({
-                    ...previous,
-                    paidBy: String(userId),
-                  }))
-                }
               >
-                I paid for this expense
-              </button>
+                <option value="">Select payer</option>
+
+                {members.map((member) => (
+                  <option
+                    key={member.userId}
+                    value={String(member.userId)}
+                  >
+                    {member.name || member.userId}
+                    {String(member.userId) === String(userId)
+                      ? " (You)"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="add-expense-field">
+              <label>
+                <Users size={15} />
+                Split expense among
+              </label>
+
+              {loadingMembers ? (
+                <p className="field-hint">Loading group members...</p>
+              ) : members.length === 0 ? (
+                <p className="field-hint">No group members available.</p>
+              ) : (
+                <div className="space-y-3">
+                  {members.map((member) => {
+                    const memberId = String(member.userId);
+
+                    return (
+                      <label
+                        key={memberId}
+                        className="flex items-center gap-3"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={participants.includes(memberId)}
+                          disabled={loading}
+                          onChange={(event) =>
+                            handleParticipantChange(
+                              memberId,
+                              event.target.checked
+                            )
+                          }
+                        />
+
+                        <span>
+                          {member.name || memberId}
+                          {memberId === String(userId) ? " (You)" : ""}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              <p className="field-hint">
+                The amount will be divided equally among the selected members.
+              </p>
             </div>
 
             <div className="add-expense-field">
               <label htmlFor="expense-date">
-                <CalendarDays
-                  size={15}
-                  aria-hidden="true"
-                />
+                <CalendarDays size={15} />
                 Expense Date
               </label>
 
@@ -335,14 +445,11 @@ function AddExpensePage() {
                 value={formData.date}
                 onChange={handleChange}
                 disabled={loading}
-                required
               />
             </div>
 
             <div className="add-expense-field">
-              <label htmlFor="expense-description">
-                Description
-              </label>
+              <label htmlFor="expense-description">Description</label>
 
               <textarea
                 id="expense-description"
@@ -356,31 +463,28 @@ function AddExpensePage() {
             </div>
 
             {error && (
-              <div
-                className="add-expense-error"
-                role="alert"
-              >
+              <div className="add-expense-error" role="alert">
                 {error}
               </div>
             )}
 
             <div className="add-expense-actions">
-              <Link
-                to={expensesPath}
-                className="add-expense-cancel"
-              >
+              <Link to={expensesPath} className="add-expense-cancel">
                 Cancel
               </Link>
 
               <button
                 type="submit"
-                disabled={loading || !tripId || !userId}
+                disabled={
+                  loading ||
+                  loadingMembers ||
+                  !tripId ||
+                  !userId ||
+                  members.length === 0
+                }
               >
                 <Wallet size={17} aria-hidden="true" />
-
-                {loading
-                  ? "Saving..."
-                  : "Save Expense"}
+                {loading ? "Saving..." : "Save Expense"}
               </button>
             </div>
           </form>

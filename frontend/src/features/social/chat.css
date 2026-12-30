@@ -1,0 +1,64 @@
+.groups-app .chat-main { max-width: 900px; padding: 8px 0 16px; }
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  height: clamp(420px, calc(100dvh - 200px), 850px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: white;
+  overflow: hidden;
+  box-shadow: 0 6px 24px #26332d08;
+}
+.chat-panel header, .chat-meta, .chat-controls, .chat-file, .chat-online {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chat-panel header { padding: 16px 22px; border-bottom: 1px solid var(--line); }
+.chat-panel h1 { margin: 0; font-size: 19px; font-weight: 800; overflow-wrap: anywhere; line-height: 1.25; }
+.chat-panel header p { margin: 2px 0 0; font-size: 13px; color: #576a5e; }
+.chat-icon, .chat-online { background: #edf4ed; color: var(--forest); flex: none; }
+.chat-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; }
+.chat-online { margin-left: auto; border-radius: 24px; font-size: 12px; gap: 6px; padding: 6px 10px; }
+.chat-online i { width: 7px; height: 7px; background: #348652; border-radius: 50%; }
+.chat-panel button { cursor: pointer; }
+.chat-panel button:disabled { cursor: default; opacity: .55; }
+.chat-panel [role=alert] { font-size: 14px; color: #943825; padding: 6px 0; }
+.chat-state, .chat-log { flex: 1; min-height: 0; }
+.chat-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 24px; color: #53675c; }
+.chat-state h2 { font-size: 20px; font-weight: 750; }
+.chat-log { overflow: auto; overscroll-behavior: contain; overflow-anchor: none; padding: 18px 22px; background: #fafbf8; }
+.chat-log .chat-state { height: 100%; }
+.chat-older, .chat-latest { display: block; margin: 4px auto 10px; padding: 6px 16px; border-radius: 22px; color: var(--forest); background: #e9efe5; }
+.chat-row { display: flex; gap: 10px; margin: 14px 0; align-items: start; }
+.chat-row.mine { flex-direction: row-reverse; }
+.chat-row .member-avatar { overflow: hidden; font-weight: 700; font-size: 13px; }
+.chat-row .member-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.chat-bubble { background: white; border: 1px solid var(--line); border-radius: 4px 16px 16px; max-width: min(76%, 550px); padding: 10px 14px; overflow-wrap: anywhere; }
+.mine .chat-bubble { background: #e4efe6; border-color: #dce9df; border-radius: 16px 4px 16px 16px; }
+.chat-meta { color: var(--forest); font-size: 13px; flex-wrap: wrap; row-gap: 0; margin-bottom: 3px; }
+.chat-meta time { font-size: 11px; color: #54665a; }
+.chat-meta button { padding: 5px; margin: -3px; border-radius: 6px; }
+.chat-meta button:hover { color: #943825; background: #ffeae3; }
+.chat-bubble p { margin: 0; white-space: pre-wrap; }
+.chat-image { display: grid; min-height: 188px; gap: 6px; margin: 8px 0; font-size: 13px; color: var(--forest); }
+.chat-image img { height: 160px; max-width: 100%; border-radius: 10px; object-fit: contain; background: #26332d09; }
+.chat-image button { display: flex; align-items: center; text-align: left; gap: 6px; overflow-wrap: anywhere; }
+.chat-image svg { flex: none; }
+.chat-compose { padding: 14px 18px; border-top: 1px solid var(--line); }
+.groups-app .chat-controls textarea { border: 1px solid #cdd9ce; border-radius: 12px; padding: 10px 12px; min-width: 0; min-height: 0; flex: 1; resize: none; line-height: 1.3; }
+.chat-controls button:not(.button), .chat-file button { color: var(--forest); padding: 8px; }
+.chat-file { color: var(--forest); font-size: 13px; overflow-wrap: anywhere; margin-bottom: 10px; }
+.chat-file img { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; }
+@media (max-width: 768px) {
+  .chat-panel { height: max(360px, calc(100dvh - 245px)); border-radius: 14px; }
+  .chat-panel header { padding: 12px; }
+  .chat-icon, .chat-controls button span { display: none; }
+  .chat-panel h1 { font-size: 16px; }
+  .chat-log, .chat-compose { padding: 10px; }
+  .chat-controls { gap: 4px; }
+  .chat-panel .chat-controls .button { width: 42px; min-width: 42px; padding: 0; }
+  .chat-bubble { max-width: calc(100% - 42px); padding: 8px 10px; }
+  .chat-row { gap: 6px; }
+  .chat-row .member-avatar { width: 32px; height: 32px; }
+}

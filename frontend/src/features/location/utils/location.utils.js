@@ -1,3 +1,5 @@
+export const kinds = { destination: 'Destination', meeting_point: 'Meeting point', stop: 'Stop' }
+
 export function isValidCoordinates(value) {
   return Number.isFinite(value?.latitude)
     && Number.isFinite(value?.longitude)
