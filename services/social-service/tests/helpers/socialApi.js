@@ -82,4 +82,4 @@ function expectError(result, status, code) {
   assert.equal(result.error.code, code);
 }
 
-export { baseUrl, bearer, request, expectError, membership, groupId, userId, otherUserId, privateKey };
+export { server, baseUrl, bearer, request, expectError, membership, groupId, userId, otherUserId, privateKey };

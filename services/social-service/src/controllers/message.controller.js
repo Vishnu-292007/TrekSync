@@ -14,7 +14,7 @@ function broadcastGroupEvent(req, groupId, event, data) {
 export async function sendMessageController(req, res, next) {
     try {
         const { groupId } = req.params;
-        const { content } = req.body ?? {};
+        const { content, mediaId } = req.body ?? {};
 
         const senderId = req.userId;
 
@@ -22,6 +22,7 @@ export async function sendMessageController(req, res, next) {
             groupId,
             senderId,
             content,
+            mediaId,
         );
 
         broadcastGroupEvent(req, groupId, "message:new", { groupId, message });

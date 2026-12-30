@@ -1,12 +1,20 @@
 import Message from "../models/message.model.js";
+import Media from "../models/media.model.js";
 import { getOrCreateGroupConversation } from "./conversation.service.js";
 import mongoose from "mongoose";
 import Conversation from "../models/conversation.model.js";
 import { verifyGroupMembership } from "./group.service.js";
 
-export async function sendMessage(groupId, senderId, content) {
+export async function sendMessage(groupId, senderId, content, mediaId) {
 
-    if (typeof content !== "string" || !content.trim()) {
+    const attachment = mediaId !== undefined;
+    if (attachment && (typeof mediaId !== "string" || !mongoose.isObjectIdOrHexString(mediaId))) {
+        throw Object.assign(new Error("Invalid attachment"), {
+            statusCode: 400, publicCode: "INVALID_MEDIA_ID", publicMessage: "Invalid attachment"
+        });
+    }
+    if (attachment && content === undefined) content = "";
+    if (typeof content !== "string" || (!attachment && !content.trim())) {
         const error = new Error("Message cannot be empty");
         error.statusCode = 400;
         error.publicMessage = error.message;
@@ -17,10 +25,19 @@ export async function sendMessage(groupId, senderId, content) {
 
     const conversation = await getOrCreateGroupConversation(groupId, senderId);
 
+    if (attachment && !await Media.exists({
+        _id: mediaId, groupId: groupId.toLowerCase(), uploadedBy: senderId.toLowerCase(), status: "ready"
+    })) {
+        throw Object.assign(new Error("Attachment unavailable"), {
+            statusCode: 404, publicCode: "MEDIA_NOT_FOUND", publicMessage: "Attachment unavailable"
+        });
+    }
+
     const message = await Message.create({
         conversationId: conversation._id,
         senderId,
-        messageType: "text",
+        messageType: attachment ? "media" : "text",
+        ...(attachment && { mediaId: mediaId.toLowerCase() }),
         content: content.trim()
     });
 

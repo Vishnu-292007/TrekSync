@@ -4,6 +4,17 @@ Social Service stores messages and image metadata in MongoDB. It verifies the ca
 
 Run the commands below from the repository root. Choose one setup at a time because the Compose stacks share host ports 7000 and 27017.
 
+## Group chat in the unified frontend
+
+1. Start the User, Group and Social services and the existing gateway with `docker compose -f infrastructure/apisix/compose.yaml up -d`. APISIX needs to reach Social Service on host port 7000. Use `npm run dev:web` from the repository root.
+2. In two separate browser profiles, sign in as different members of one group. Open **Group Details → Group chat**. The protected route is `/groups/:groupId/chat`. Check both sender names, profile photos or initial avatars and local timestamps. Enter sends a message and Shift+Enter inserts a line break.
+3. Send messages in both directions and delete a message as its author. Load older messages after 30 entries. Disconnect one browser, send a message from the other, reconnect and check for a single copy. A third account outside the group must be denied. Removing a member prevents subsequent delivery and the next delivery check clears their chat.
+4. For images, follow **Local images with Floci** below. Try a JPEG, PNG or WebP, with or without a caption, and verify the other member can preview and download it. If storage is unavailable, remove the attachment to send the draft as text. The current signed upload flow requires browser and service access to the same loopback endpoint. Shared Docker storage needs a coordinated endpoint, CORS and signing configuration. No Docker storage settings are changed here.
+
+The gateway strips `/api/v1/social` from authenticated HTTP requests and maps `/social/socket.io/` to `/socket.io/` for polling and WebSocket upgrades. Forward both paths in production. The client joins with `group:join` before loading history and refreshes after reconnecting. The service checks membership for each recipient before emitting `message:new` or `message:deleted`. Keep access tokens in the Socket.IO authentication payload and the HTTP authorization header.
+
+For an image message, reserve, PUT and complete the upload, then POST `{ "mediaId": "...", "content": "Optional caption" }` to the existing messages endpoint. The image must be ready, uploaded by the authenticated sender and belong to the same group. Message deletion and group image deletion are independent operations. The standalone signed PUT is the only storage request made directly from the browser. Thumbnails and downloads require a fresh authorization check through the gateway.
+
 ## Run with the team stack
 
 Use the [root Compose file](../../docker-compose.yml) for communication with Group Service. Social Service starts by default. The team stack needs its usual service environment files, MongoDB credentials, external keyfile volume and initialized replica set.
