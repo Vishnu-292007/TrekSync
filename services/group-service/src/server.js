@@ -1,88 +1,66 @@
 import "dotenv/config";
+import mongoose from "mongoose";
+import { closeRabbitMQ } from "../../../shared/messaging/index.js";
 import app from "./app.js";
 import connectDB from "./config/db.js";
 import { startGroupGrpcServer } from "./grpc/server.js";
 import { closeUserClient } from "./grpc/userClient.js";
+import Invitation from "./models/invitationmodel.js";
+import JoinRequest from "./models/joinrequestmodel.js";
+import Outbox from "./models/outbox.model.js";
+import { startOutboxWorker } from "./workers/outbox.worker.js";
 
-const PORT = Number(process.env.PORT || 3002);
+const port = Number(process.env.PORT || 3002);
+const enabled = process.env.GROUP_OUTBOX_ENABLED ?? "false";
 
 let httpServer;
 let grpcServer;
+let stopWorker;
+let closing = false;
 
-const startServer = async () => {
-    try {
-        // Validate HTTP port
-        if (
-            !Number.isInteger(PORT) ||
-            PORT < 1 ||
-            PORT > 65535
-        ) {
-            throw new Error("Invalid HTTP server port");
-        }
-
-        // Step 1: Connect to MongoDB
-        await connectDB();
-        console.log("MongoDB connection ready");
-
-        // Step 2: Start secure Group Service gRPC server
-        grpcServer = await startGroupGrpcServer();
-
-        // Step 3: Start existing Group Service HTTP server
-        httpServer = await new Promise((resolve, reject) => {
-            const server = app.listen(PORT);
-
-            server.once("listening", () => {
-                resolve(server);
-            });
-
-            server.once("error", reject);
-        });
-
-        console.log(
-            `Group Service HTTP server running on port ${PORT}`
-        );
-
-    } catch (error) {
-        console.error(
-            "Error starting Group Service:",
-            error.name,
-            error.message
-        );
-
-        if (grpcServer) {
-            grpcServer.forceShutdown();
-        }
-
-        closeUserClient();
-
+async function shutdown() {
+    if (closing) return;
+    closing = true;
+    const timeout = setTimeout(() => {
+        console.error("Group Service shutdown timed out");
+        grpcServer?.forceShutdown();
         process.exit(1);
-    }
-};
+    }, 35_000);
+    timeout.unref();
 
-// Graceful shutdown
-const shutdown = () => {
-    console.log("Shutting down Group Service...");
-
+    await Promise.all([
+        stopWorker?.(),
+        httpServer && new Promise(resolve => httpServer.close(resolve)),
+        grpcServer && new Promise(resolve => grpcServer.tryShutdown(resolve))
+    ]);
     closeUserClient();
+    await Promise.allSettled([closeRabbitMQ(), mongoose.disconnect()]);
+}
 
-    if (grpcServer) {
-        grpcServer.tryShutdown((error) => {
-            if (error) {
-                console.error(
-                    "gRPC shutdown error:",
-                    error.message
-                );
-                grpcServer.forceShutdown();
-            }
-        });
+try {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error();
+    if (!["true", "false"].includes(enabled) ||
+        (enabled === "true" && !process.env.RABBITMQ_URL?.trim())) {
+        console.error("Check GROUP_OUTBOX_ENABLED and RABBITMQ_URL");
+        throw new Error();
     }
 
-    if (httpServer) {
-        httpServer.close();
-    }
-};
-
-process.once("SIGINT", shutdown);
-process.once("SIGTERM", shutdown);
-
-startServer();
+    await connectDB();
+    await Promise.all([Invitation.init(), JoinRequest.init(), Outbox.init()]);
+    console.info("MongoDB connection ready");
+    grpcServer = await startGroupGrpcServer();
+    await new Promise((resolve, reject) => {
+        httpServer = app.listen(port);
+        httpServer.once("listening", resolve);
+        httpServer.once("error", reject);
+    });
+    if (enabled === "true") stopWorker = startOutboxWorker();
+    else console.info("Group event relay disabled. Invitations will remain in the outbox.");
+    console.info(`Group Service HTTP server running on port ${port}`);
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+} catch {
+    console.error("Group Service startup failed. Check ports, database and mTLS configuration.");
+    process.exitCode = 1;
+    await shutdown();
+}

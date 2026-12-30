@@ -85,13 +85,24 @@ const getMyGroups = async (userId) => {
     return groups;
 };
 
-const discoverPublicGroups = async () => {
-
-    const groups = await Group.find({
-        visibility: "public"
-    }).select("name description visibility maxMembers");
-
-    return groups;
+const discoverPublicGroups = async (userId) => {
+    // Calculate per-viewer state without exposing the membership roster.
+    const [groups, pendingIds] = await Promise.all([
+        Group.aggregate([
+            { $match: { visibility: "public" } },
+            { $project: {
+                name: 1, description: 1, visibility: 1, maxMembers: 1,
+                memberCount: { $size: "$members" },
+                isMember: { $in: [new mongoose.Types.ObjectId(userId), "$members.userId"] }
+            } }
+        ]),
+        JoinRequest.distinct("groupId", { requestedBy: userId, status: "pending" })
+    ]);
+    const pending = new Set(pendingIds.map(String));
+    return groups.map(group => ({
+        ...group,
+        hasPendingRequest: pending.has(String(group._id))
+    }));
 };
 
 const updateGroup = async (group, updateData, userId) => {

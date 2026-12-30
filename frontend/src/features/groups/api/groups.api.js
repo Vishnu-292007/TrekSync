@@ -5,18 +5,18 @@ export async function createGroup(groupData) {
   return response.data;
 }
 
-export async function getMyGroups() {
-  const response = await api.get("/api/groups/my-groups");
+export async function getMyGroups(signal) {
+  const response = await api.get("/api/groups/my-groups", { signal });
   return response.data;
 }
 
-export async function getGroupById(groupId) {
-  const response = await api.get(`/api/groups/${encodeURIComponent(groupId)}`);
+export async function getGroupById(groupId, signal) {
+  const response = await api.get(`/api/groups/${encodeURIComponent(groupId)}`, { signal });
   return response.data;
 }
 
-export async function getPublicGroups() {
-  const response = await api.get("/api/groups/public");
+export async function getPublicGroups(signal) {
+  const response = await api.get("/api/groups/public", { signal });
   return response.data;
 }
 
@@ -25,8 +25,8 @@ export async function sendJoinRequest(groupId) {
   return response.data;
 }
 
-export async function getPendingJoinRequests(groupId) {
-  const response = await api.get(`/api/groups/${encodeURIComponent(groupId)}/join-requests/pending`);
+export async function getPendingJoinRequests(groupId, signal) {
+  const response = await api.get(`/api/groups/${encodeURIComponent(groupId)}/join-requests/pending`, { signal });
   return response.data;
 }
 
@@ -40,8 +40,8 @@ export async function inviteUser(groupId, email) {
   return response.data;
 }
 
-export async function getPendingInvitations() {
-  const response = await api.get("/api/groups/invitations/pending");
+export async function getPendingInvitations(signal) {
+  const response = await api.get("/api/groups/invitations/pending", { signal });
   return response.data;
 }
 

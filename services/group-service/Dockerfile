@@ -14,6 +14,7 @@ COPY services/group-service/keys/public.pem ./services/group-service/keys/public
 
 COPY shared/proto/user.proto ./shared/proto/user.proto
 COPY shared/proto/group.proto ./shared/proto/group.proto
+COPY shared/messaging/*.js shared/messaging/package.json ./shared/messaging/
 
 WORKDIR /app/services/group-service
 
@@ -21,4 +22,4 @@ EXPOSE 3002
 
 USER node
 
-CMD ["npm", "start"]
+CMD ["node", "src/server.js"]

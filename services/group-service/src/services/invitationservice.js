@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { enqueueInvitation } from "../models/outbox.model.js";
 import Invitation from "../models/invitationmodel.js";
 import Group from "../models/groupmodel.js";
 import JoinRequest from "../models/joinrequestmodel.js";
@@ -136,13 +137,14 @@ const inviteUser = async (group, invitedBy, invitedUser) => {
             });
 
             await invitation.save({ session });
+            await enqueueInvitation(invitation, updatedGroup, session);
 
             return invitation;
         });
     }
     catch (error) {
 
-        if (error.code === 11000) {
+        if (error.code === 11000 && error.keyPattern?.invitedUser) {
             const conflict = new Error("Invitation already exists");
             conflict.statusCode = 409;
             throw conflict;

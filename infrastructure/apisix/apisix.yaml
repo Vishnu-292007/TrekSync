@@ -1,3 +1,4 @@
+
 routes:
   - id: treksync-users
     uri: /api/v1/users/*
@@ -11,14 +12,14 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:3002": 1
+        "host.docker.internal:3003": 1
 
   - id: treksync-groups-root
     uri: /api/groups
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:3002": 1
+        "host.docker.internal:3003": 1
 
   - id: treksync-notifications-list
     uri: /api/v1/notifications

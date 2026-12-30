@@ -28,6 +28,7 @@ import {
 import authMiddleware from "../middleware/auth.js";
 
 import {
+    validateJoinRequest,
     validateCreateGroup,
     validateUpdateGroup,
     validateInviteUser,
@@ -129,6 +130,7 @@ router.patch(
 router.post(
     "/:groupId/join-requests",
     authMiddleware,
+    validateJoinRequest,
     sendJoinRequestController
 );
 

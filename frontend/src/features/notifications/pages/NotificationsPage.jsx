@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Bell, CheckCheck, LoaderCircle, RefreshCw } from 'lucide-react'
 import {
   notificationCategories,
+  groupNotificationsByDate,
 } from '../utils/notifications'
 import {
   useMarkAllNotificationsRead,
@@ -13,9 +14,16 @@ import NotificationItem from '../components/NotificationItem'
 import './NotificationsPage.css'
 
 function getErrorMessage(error) {
-  if (error?.response?.status === 401) return 'Your session has expired. Sign in again to continue.'
-  if (error?.response?.status === 403) return 'You don’t have access to these notifications.'
-  return error?.response?.data?.message || 'Notifications could not be loaded. Check your connection and try again.'
+  const status = error?.response?.status
+  if (status === 401) return 'Your session has expired. Sign in again to continue.'
+  if (status === 403) return 'You do not have access to these notifications.'
+  if (status === 404) return 'The requested notification is no longer available.'
+  if (status === 409) return 'This notification has already been updated.'
+  if (status === 429) return 'Too many requests. Wait a moment and try again.'
+  if (status === 500 || status === 503) return 'Notifications are temporarily unavailable. Try again shortly.'
+  if (!status) return 'Notifications could not be loaded. Check your connection and try again.'
+  if (status === 400) return 'The notification request was invalid. Refresh the page and try again.'
+  return 'Notifications could not be loaded. Check your connection and try again.'
 }
 
 function NotificationsPage() {
@@ -34,6 +42,7 @@ function NotificationsPage() {
     [feedQuery.data],
   )
   const visibleNotifications = notifications
+  const notificationGroups = useMemo(() => groupNotificationsByDate(visibleNotifications), [visibleNotifications])
   const unreadCount = countQuery.data ?? notifications.filter((notification) => !notification.isRead).length
   const hasUnread = unreadCount > 0
   const lastPage = feedQuery.data?.pages?.at(-1)
@@ -119,14 +128,21 @@ function NotificationsPage() {
       )}
 
       {visibleNotifications.length > 0 && (
-        <div className="notifications-list" aria-label="Notifications">
-          {visibleNotifications.map((notification) => (
-            <NotificationItem
-              key={notification._id}
-              notification={notification}
-              marking={markRead.isPending && markRead.variables === notification._id}
-              onMarkRead={(id) => markRead.mutate(id)}
-            />
+        <div className="notifications-groups">
+          {notificationGroups.map(([groupName, groupedNotifications]) => (
+            <section className="notifications-date-group" key={groupName} aria-labelledby={`notifications-${groupName.toLowerCase()}`}>
+              <h2 id={`notifications-${groupName.toLowerCase()}`}>{groupName}</h2>
+              <div className="notifications-list" aria-label={`${groupName} notifications`}>
+                {groupedNotifications.map((notification) => (
+                  <NotificationItem
+                    key={notification._id}
+                    notification={notification}
+                    marking={markRead.isPending}
+                    onMarkRead={(id) => markRead.mutate(id)}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}

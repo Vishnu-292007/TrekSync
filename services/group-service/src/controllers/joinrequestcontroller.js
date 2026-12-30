@@ -61,7 +61,7 @@ const getPendingJoinRequestsController = async (req, res, next) => {
         const joinRequests = await getPendingJoinRequests(groupId);
         const users = await getSafeUserIdentities(
             joinRequests.map((request) => request.requestedBy.toString())
-        );
+        ).catch(() => []); // Profile lookup must not block moderation.
         const usersById = new Map(users.map((user) => [user.user_id, user.display_name]));
         const safeJoinRequests = joinRequests.map((request) => ({
             ...request.toObject(),

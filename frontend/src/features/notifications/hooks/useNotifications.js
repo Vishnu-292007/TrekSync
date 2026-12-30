@@ -4,24 +4,26 @@ import {
   getUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
-} from '../api/notifications.api'
+} from '../api/notifications.api.js'
+import { useAuthStore } from '../../../../../shared/auth/authStore.js'
 
 export const notificationKeys = {
   all: ['notifications'],
-  unreadCount: ['notifications', 'unread-count'],
+  unreadCount: (userId) => ['notifications', userId, 'unread-count'],
   lists: ['notifications', 'list'],
-  list: (limit, filters) => ['notifications', 'list', limit, filters],
+  list: (userId, limit, filters) => ['notifications', userId, 'list', limit, filters],
 }
 
 export function useNotificationFeed(limit = 10, enabled = true, filters = {}) {
+  const userId = useAuthStore((state) => state.user?._id ?? null)
   const normalizedFilters = {
     ...(filters.isRead === undefined ? {} : { isRead: filters.isRead }),
     ...(filters.type ? { type: filters.type } : {}),
   }
 
   return useInfiniteQuery({
-    queryKey: notificationKeys.list(limit, normalizedFilters),
-    queryFn: ({ pageParam }) => getNotifications({ page: pageParam, limit, ...normalizedFilters }),
+    queryKey: notificationKeys.list(userId, limit, normalizedFilters),
+    queryFn: ({ pageParam, signal }) => getNotifications({ page: pageParam, limit, signal, ...normalizedFilters }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
       const pagination = lastPage?.pagination
@@ -29,19 +31,26 @@ export function useNotificationFeed(limit = 10, enabled = true, filters = {}) {
         ? pagination.page + 1
         : undefined
     },
-    enabled,
+    enabled: enabled && Boolean(userId),
     staleTime: 15000,
-    refetchInterval: (query) => enabled && query.state.status === 'success' ? 45000 : false,
+    refetchInterval: (query) => enabled && Boolean(userId) && query.state.status === 'success' ? 45000 : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: false,
   })
 }
 
 export function useUnreadNotificationCount(enabled = true) {
+  const userId = useAuthStore((state) => state.user?._id ?? null)
   return useQuery({
-    queryKey: notificationKeys.unreadCount,
-    queryFn: getUnreadCount,
-    enabled,
-    refetchInterval: (query) => query.state.status === 'success' ? 30000 : false,
+    queryKey: notificationKeys.unreadCount(userId),
+    queryFn: ({ signal }) => getUnreadCount({ signal }),
+    enabled: enabled && Boolean(userId),
+    refetchInterval: (query) => enabled && Boolean(userId) && query.state.status === 'success' ? 30000 : false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     staleTime: 15000,
     retry: false,
   })
