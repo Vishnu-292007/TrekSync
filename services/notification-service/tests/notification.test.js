@@ -167,6 +167,7 @@ test("mark-all-as-read updates only unread notifications for the caller", async 
 
 test("database failures are passed to the API error handler", async (t) => {
   const databaseError = new Error("database unavailable");
+  t.mock.method(Notification, "distinct", async () => []);
   t.mock.method(Notification, "countDocuments", async () => { throw databaseError; });
   let forwardedError;
 

@@ -12,7 +12,8 @@ const inviteUserController = async (req, res, next) => {
         const invitation = await inviteUser(
             group,
             invitedBy,
-            invitedUser
+            invitedUser,
+            Boolean(req.body.email)
         );
 
         return res.status(201).json({

@@ -71,6 +71,7 @@ try {
       if (url === "/api" + path) Object.assign(group, req.postDataJSON());
       return ok(group);
     }
+    if (url.endsWith("/invite-links")) return ok([]);
     if (url.endsWith("/my-groups")) {
       if (list === "error") return fail(503, "Private detail");
       if (list === "empty") return ok([]);

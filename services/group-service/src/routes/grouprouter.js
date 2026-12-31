@@ -1,3 +1,4 @@
+import { createLink, listLinks, revokeLink, redeemLink, joinDirect } from "../controllers/admission.js";
 import express from "express";
 
 import {
@@ -45,6 +46,13 @@ import {
 } from "../middleware/permission.js";
 
 const router = express.Router();
+
+const managers = [authMiddleware, requireGroupMember, requireGroupAdmin];
+router.post("/:groupId/invite-links", ...managers, validateJoinRequest, createLink);
+router.get("/:groupId/invite-links", ...managers, listLinks);
+router.delete("/:groupId/invite-links/:linkId", ...managers, revokeLink);
+router.post("/invite-links/redeem", authMiddleware, redeemLink);
+router.post("/:groupId/join", authMiddleware, validateJoinRequest, joinDirect);
 
 // 1. Create Group
 router.post(
@@ -169,7 +177,7 @@ router.delete(
     "/:groupId/members/:memberId",
     authMiddleware,
     requireGroupMember,
-    requireGroupAdmin,
+    requireGroupOwner,
     removeMemberController
 );
 

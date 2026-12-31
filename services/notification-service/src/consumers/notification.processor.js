@@ -1,7 +1,9 @@
+import { consumeInvitation } from "./invitation.js";
 import mongoose from "mongoose";
 import Notification from "../models/notification.model.js";
 
 export const handleNotificationEvent = async (event) => {
+  if (event?.eventType === "group.invitation.created") return consumeInvitation(event);
   if (
     !event ||
     typeof event.eventId !== "string" ||

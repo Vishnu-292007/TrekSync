@@ -53,12 +53,13 @@ function PendingInvitationsPage() {
             </div>
           )}
           <div className="group-grid">
-            {invitations.map(({ _id, groupId: group, createdAt }) => (
+            {invitations.map(({ _id, groupId: group, createdAt, expiresAt }) => (
               <article className="group-card" key={_id} aria-busy={action.pending === _id}>
                 <span className="visibility-pill">{group?.visibility || "Unavailable"}</span>
                 <h3>{group?.name || "This group is no longer available"}</h3>
                 {group?.description && <p>{group.description}</p>}
                 {createdAt && <p>Received {new Date(createdAt).toLocaleString()}</p>}
+                {expiresAt && <p>Expires {new Date(expiresAt).toLocaleString()}</p>}
                 <div className="form-actions">
                   <button className="button button-primary" disabled={Boolean(action.pending) || !group?._id} onClick={() => respond(_id, "accepted")}>
                     <Check size={16} /> Accept

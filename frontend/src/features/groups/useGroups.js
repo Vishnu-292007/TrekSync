@@ -40,6 +40,7 @@ export function groupQuery(view, userId, groupId) {
         "my-groups": api.getMyGroups,
         public: api.getPublicGroups,
         invitations: api.getPendingInvitations,
+        links: (signal) => api.listLinks(groupId, signal),
         requests: (signal) => api.getPendingJoinRequests(groupId, signal),
       };
       const records = getGroupsFromResponse(await reads[view](signal));
@@ -48,6 +49,11 @@ export function groupQuery(view, userId, groupId) {
     },
     retry: false,
     staleTime: 0,
+    refetchInterval: ({ state }) => {
+      if (!["links", "invitations"].includes(view) || state.status !== "success") return false;
+      const times = state.data.map(row => Date.parse(row.expiresAt)).filter(Number.isFinite);
+      return times.length ? Math.max(5000, Math.min(...times) - Date.now() + 500) : false;
+    },
     refetchOnWindowFocus: true,
   };
 }
@@ -87,6 +93,7 @@ export function useGroupAction() {
   const userId = useAuthStore(viewer);
   const busy = useRef(false);
   const mutation = useMutation({
+    gcTime: 0,
     mutationFn: ({ perform }) => {
       if (viewer(useAuthStore.getState()) !== userId) throw new Error("Session changed.");
       return perform();
@@ -95,7 +102,7 @@ export function useGroupAction() {
     networkMode: "always",
     onSettled: async (_, error) => {
       if (viewer(useAuthStore.getState()) !== userId) return;
-      if (!error || [403, 404, 409].includes(error.response?.status)) {
+      if (!error || [403, 404, 409, 410].includes(error.response?.status)) {
         await refreshGroups(client, userId);
       }
     },

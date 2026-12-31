@@ -80,6 +80,9 @@ services:
       - ./services/group-service/.env
     environment:
       PORT: "3002"
+      # Group refuses startup without this URI. Keep unrelated Compose commands usable.
+      MONGO_URI: "${GROUP_MONGO_URI:-}"
+      JWT_PUBLIC_KEY_PATH: /app/certs/auth/user-public.pem
       USER_GRPC_ADDRESS: user-service:50051
       USER_GRPC_TIMEOUT_MS: "3000"
       GROUP_GRPC_PORT: "50052"
@@ -91,10 +94,11 @@ services:
       GRPC_CLIENT_KEY_PATH: /app/certs/client.key
     volumes:
       - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./services/user-service/keys/public.pem:/app/certs/auth/user-public.pem:ro
       - ./certs/group-service/client.crt:/app/certs/client.crt:ro
       - ./certs/group-service/client.key:/app/certs/client.key:ro
-      - ./certs/group-service/server.crt:/app/certs/server.crt:ro
-      - ./certs/group-service/server.key:/app/certs/server.key:ro
+      - ./certs/group-service-server/server.crt:/app/certs/server.crt:ro
+      - ./certs/group-service-server/server.key:/app/certs/server.key:ro
     depends_on:
       - mongodb
       - user-service
@@ -122,13 +126,16 @@ services:
       TRIP_GRPC_SERVER_KEY_PATH: /app/certs/server.key
     volumes:
       - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./services/user-service/keys/public.pem:/app/shared/keys/public.pem:ro
       - ./certs/trip-service/client.crt:/app/certs/client.crt:ro
       - ./certs/trip-service/client.key:/app/certs/client.key:ro
       - ./certs/trip-service/server.crt:/app/certs/server.crt:ro
       - ./certs/trip-service/server.key:/app/certs/server.key:ro
     depends_on:
-      - mongodb
-      - group-service
+      mongodb:
+        condition: service_started
+      group-service:
+        condition: service_healthy
 
   social-service:
     build:
@@ -152,13 +159,14 @@ services:
       GRPC_CLIENT_KEY_PATH: /app/certs/client.key
     volumes:
       - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./services/user-service/keys/public.pem:/usr/src/app/shared/keys/public.pem:ro
       - ./certs/social-service/client.crt:/app/certs/client.crt:ro
       - ./certs/social-service/client.key:/app/certs/client.key:ro
     depends_on:
       mongodb:
         condition: service_started
       group-service:
-        condition: service_started
+        condition: service_healthy
       floci:
         condition: service_healthy
     healthcheck:
@@ -187,12 +195,16 @@ services:
       LOCATION_PUBLISH_EVENTS: "false"
     volumes:
       - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./services/user-service/keys/public.pem:/app/shared/keys/public.pem:ro
       - ./certs/location-service/client.crt:/app/certs/client.crt:ro
       - ./certs/location-service/client.key:/app/certs/client.key:ro
     depends_on:
-      - mongodb
-      - group-service
-      - trip-service
+      mongodb:
+        condition: service_started
+      group-service:
+        condition: service_healthy
+      trip-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5005/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
@@ -212,9 +224,16 @@ services:
       - ./services/notification-service/.env
     environment:
       PORT: "5006"
+      GROUP_GRPC_ADDRESS: group-service:50052
+      GRPC_CA_PATH: /app/certs/ca.crt
+      GRPC_CLIENT_CERT_PATH: /app/certs/client.crt
+      GRPC_CLIENT_KEY_PATH: /app/certs/client.key
       JWT_PUBLIC_KEY_PATH: /app/shared/keys/public.pem
     volumes:
-      - ./shared/keys/public.pem:/app/shared/keys/public.pem:ro
+      - ./services/user-service/keys/public.pem:/app/shared/keys/public.pem:ro
+      - ./certs/ca/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/notification-service/client.crt:/app/certs/client.crt:ro
+      - ./certs/notification-service/client.key:/app/certs/client.key:ro
     depends_on:
       mongodb:
         condition: service_started
@@ -254,9 +273,6 @@ volumes:
 
   rabbitmq_data:
     name: treksync_rabbitmq_data
-<<<<<<< HEAD
-=======
 
   floci_data:
     name: treksync_floci_data
->>>>>>> 83a4d72721af56481f596fcc888d24dbdf8b8358

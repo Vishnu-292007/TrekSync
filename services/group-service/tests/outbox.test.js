@@ -83,7 +83,7 @@ test("real shared publisher waits for confirmation and treats mandatory returns 
     for (const returned of [true, false]) {
         const sent = Promise.withResolvers();
         channel.publish = (...args) => sent.resolve(args);
-        const task = processOutbox({ model });
+        const task = processOutbox({ model, isPending: async () => true });
         const [exchange, key, body, properties, confirm] = await sent.promise;
         assert.equal(exchange, "treksync.events");
         assert.equal(key, "group.invitation.created");
@@ -107,7 +107,7 @@ test("publish failure backs off, sanitizes details and exhausts at ten claims", 
     for (const attempts of [1, 8, 10]) {
         const model = fakeModel(attempts);
         const start = Date.now();
-        await processOutbox({ model, publish: async () => { throw Error("sensitive"); } });
+        await processOutbox({ model, isPending: async () => true, publish: async () => { throw Error("sensitive"); } });
         const write = model.writes[0];
         assert.equal(write.status, attempts === 10 ? "failed" : "pending");
         assert.ok(write.nextAttemptAt >= start + Math.min(60000, 1000 * 2 ** attempts));
@@ -115,6 +115,18 @@ test("publish failure backs off, sanitizes details and exhausts at ten claims", 
         assert.doesNotMatch(write.lastError, /sensitive/);
     }
     assert.doesNotMatch(JSON.stringify(warn.mock.calls), /sensitive/);
+});
+
+test("a failed invitation lookup retries without publishing or suppressing", async () => {
+    const model = fakeModel(1);
+    let published = false;
+    await processOutbox({
+        model, isPending: async () => { throw new Error("database unavailable"); },
+        publish: async () => { published = true; }
+    });
+    assert.equal(published, false);
+    assert.equal(model.writes[0].status, "pending");
+    assert.ok(model.writes[0].nextAttemptAt > new Date());
 });
 
 test("shutdown waits for the in-flight claim and prevents overlapping or later ticks", async () => {

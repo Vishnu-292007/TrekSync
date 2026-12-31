@@ -35,6 +35,9 @@ test("resolves created group navigation and falls back when the response has no 
 test("validates create and update group form constraints", () => {
   const valid = { name: "  Hikers ", description: "  Weekend walks ", visibility: "public", maxMembers: "8" };
   assert.deepEqual(validateGroupInput(valid).value, { ...valid, name: "Hikers", description: "Weekend walks", maxMembers: 8 });
+  assert.equal(validateGroupInput({ ...valid, joinPolicy: "direct" }).value.joinPolicy, "direct");
+  assert.equal(validateGroupInput({ ...valid, joinPolicy: "direct", visibility: "private" }).value.joinPolicy, undefined);
+  assert.ok(validateGroupInput({ ...valid, joinPolicy: "invalid" }).error);
   assert.match(validateGroupInput({ ...valid, name: "  " }).error, /group name/i);
   assert.equal(validateGroupInput({ ...valid, description: "" }).value.description, "");
   assert.match(validateGroupInput({ ...valid, description: "x".repeat(1001) }).error, /description/i);
@@ -65,7 +68,7 @@ test("limits member actions to the same roles allowed by Group Service", () => {
     canChangeRole: false, canTransferOwnership: false, canRemove: false,
   });
   assert.deepEqual(getMemberActions("admin", "member", "member-id", "owner-id"), {
-    canChangeRole: false, canTransferOwnership: false, canRemove: true,
+    canChangeRole: false, canTransferOwnership: false, canRemove: false,
   });
   assert.deepEqual(getMemberActions("member", "member", "other", "member-id"), {
     canChangeRole: false, canTransferOwnership: false, canRemove: false,

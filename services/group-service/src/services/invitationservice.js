@@ -5,7 +5,7 @@ import Group from "../models/groupmodel.js";
 import JoinRequest from "../models/joinrequestmodel.js";
 import { verifyUserExists } from "./userverificationservice.js";
 
-const inviteUser = async (group, invitedBy, invitedUser) => {
+const inviteUser = async (group, invitedBy, invitedUser, byEmail = false) => {
 
     if (!mongoose.isObjectIdOrHexString(invitedUser)) {
         const error = new Error("Invalid invited user ID");
@@ -80,6 +80,12 @@ const inviteUser = async (group, invitedBy, invitedUser) => {
                 throw error;
             }
 
+            // Retain expired rows for audit while releasing their pending unique key.
+            await Invitation.updateMany({
+                groupId: currentGroup._id, invitedUser, status: "pending",
+                expiresAt: { $lte: new Date() }
+            }, { $set: { status: "expired" } }, { session });
+
             const existingInvitation = await Invitation.findOne({
                 groupId: currentGroup._id,
                 invitedUser,
@@ -132,6 +138,7 @@ const inviteUser = async (group, invitedBy, invitedUser) => {
             const invitation = new Invitation({
                 groupId: currentGroup._id,
                 invitedBy,
+                ...(byEmail && { expiresAt: new Date(Date.now() + 7 * 86400000) }),
                 invitedUser,
                 status: "pending"
             });
@@ -196,6 +203,10 @@ const respondToInvitation = async (
             throw error;
         }
 
+        if (invitation.status === "expired" ||
+            (invitation.status === "pending" && invitation.expiresAt && invitation.expiresAt <= new Date())) {
+            throw Object.assign(new Error("Invitation expired"), { statusCode: 410 });
+        }
         if (invitation.status !== "pending") {
             const error = new Error("Invitation already responded to");
             error.statusCode = 409;
@@ -303,6 +314,7 @@ const getPendingInvitations = async (userId) => {
 
     const invitations = await Invitation.find({
         invitedUser: userId,
+        $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
         status: "pending"
     })
     .populate("groupId", "name description visibility")

@@ -233,10 +233,7 @@ function GroupMembersPage({ groupId, userId }) {
             )}
 
             <p className="field-hint">
-              Role changes and ownership transfers
-              require owner permission. Member removal
-              requires owner or admin permission, with
-              additional restrictions for admins.
+              Only the owner can change roles, transfer ownership or remove members.
             </p>
           </section>
         )}

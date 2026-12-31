@@ -2,13 +2,14 @@ import { Link } from "react-router-dom";
 import { useGroupAction } from "../useGroups.js";
 import { Users, UserPlus, LockKeyhole } from "lucide-react";
 
-import { sendJoinRequest } from "../api/groups.api.js";
+import { joinGroup, sendJoinRequest } from "../api/groups.api.js";
 
 function DiscoverGroupCard({ group }) {
   const { submit, pending, error, result } = useGroupAction();
   const groupId = group._id;
   const memberCount = group.memberCount;
-  const requested = group.hasPendingRequest;
+  const direct = group.joinPolicy === "direct";
+  const requested = !direct && group.hasPendingRequest;
   const full = memberCount >= group.maxMembers;
   const loading = Boolean(pending);
   const message = result?.message;
@@ -47,12 +48,12 @@ function DiscoverGroupCard({ group }) {
         <button
           type="button"
           className="button button-primary"
-          onClick={() => submit(groupId, () => sendJoinRequest(groupId))}
+          onClick={() => submit(groupId, () => direct ? joinGroup(groupId) : sendJoinRequest(groupId))}
           disabled={loading || requested || full}
           aria-busy={loading}
         >
           <UserPlus size={16} />
-          {loading ? "Sending…" : requested ? "Request sent" : full ? "Group full" : "Request to join"}
+          {loading ? "Sending…" : requested ? "Request sent" : full ? "Group full" : direct ? "Join group" : "Request to join"}
         </button>
       )}
 

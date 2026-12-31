@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import InviteLink from "../models/inviteLink.js";
 import Group from "../models/groupmodel.js";
 import Invitation from "../models/invitationmodel.js";
 import JoinRequest from "../models/joinrequestmodel.js";
@@ -53,7 +54,12 @@ const createGroup = async (groupData, userId) => {
         throw error;
     }
 
+    if (groupData.joinPolicy !== undefined && (!["approval", "direct"].includes(groupData.joinPolicy) ||
+        (groupData.joinPolicy === "direct" && visibility !== "public"))) {
+        throw Object.assign(new Error("Invalid join policy for group visibility"), { statusCode: 400 });
+    }
     const group = new Group({
+        joinPolicy: groupData.joinPolicy,
         name,
         description,
         visibility,
@@ -91,6 +97,7 @@ const discoverPublicGroups = async (userId) => {
         Group.aggregate([
             { $match: { visibility: "public" } },
             { $project: {
+                joinPolicy: { $ifNull: ["$joinPolicy", "approval"] },
                 name: 1, description: 1, visibility: 1, maxMembers: 1,
                 memberCount: { $size: "$members" },
                 isMember: { $in: [new mongoose.Types.ObjectId(userId), "$members.userId"] }
@@ -110,6 +117,18 @@ const updateGroup = async (group, updateData, userId) => {
     const { name, description, visibility, maxMembers } = updateData;
 
     const updates = {};
+    const { joinPolicy } = updateData;
+    if (joinPolicy !== undefined) {
+        if (!group.members.some(m => m.userId.equals(userId) && m.role === "owner")) {
+            throw Object.assign(new Error("Owner permission required"), { statusCode: 403 });
+        }
+        if (!["direct", "approval"].includes(joinPolicy) ||
+            (joinPolicy === "direct" && (visibility ?? group.visibility) !== "public")) {
+            throw Object.assign(new Error("Invalid join policy for group visibility"), { statusCode: 400 });
+        }
+        updates.joinPolicy = joinPolicy;
+    }
+    if (visibility === "private") updates.joinPolicy = "approval";
 
     if (name !== undefined) {
 
@@ -185,6 +204,9 @@ const updateGroup = async (group, updateData, userId) => {
         }
     };
 
+    if (joinPolicy !== undefined) filter.members.$elemMatch.role = "owner";
+    if (joinPolicy === "direct" && !visibility) filter.visibility = "public";
+
     if (maxMembers !== undefined) {
         filter.$expr = {
             $lte: [
@@ -244,6 +266,7 @@ const deleteGroup = async (group, userId) => {
             throw error;
         }
 
+        await InviteLink.deleteMany({ groupId: group._id }, { session });
         await Invitation.deleteMany(
             {
                 groupId: group._id
@@ -329,9 +352,8 @@ const removeMember = async (group, userId, memberId) => {
         member => member.userId.equals(userId)
     );
 
-    if (!currentMember ||
-        !["owner", "admin"].includes(currentMember.role)) {
-        const error = new Error("Admin permission required");
+    if (currentMember?.role !== "owner") {
+        const error = new Error("Owner permission required");
         error.statusCode = 403;
         throw error;
     }
@@ -352,16 +374,7 @@ const removeMember = async (group, userId, memberId) => {
         throw error;
     }
 
-    if (currentMember.role === "admin" &&
-        targetMember.role === "admin") {
-        const error = new Error("Admin cannot remove another admin");
-        error.statusCode = 403;
-        throw error;
-    }
-
-    const allowedRoles = currentMember.role === "owner"
-        ? ["admin", "member"]
-        : ["member"];
+    const allowedRoles = ["admin", "member"];
 
     const updatedGroup = await Group.findOneAndUpdate(
         {
@@ -371,7 +384,7 @@ const removeMember = async (group, userId, memberId) => {
                     members: {
                         $elemMatch: {
                             userId: userId,
-                            role: currentMember.role
+                            role: "owner"
                         }
                     }
                 },

@@ -12,6 +12,7 @@ function CreateGroupPage() {
     name: "",
     description: "",
     visibility: "public",
+    joinPolicy: "approval",
     maxMembers: "10",
   });
   const { pending, error: actionError, submit, reset } = useGroupAction();
@@ -71,6 +72,14 @@ function CreateGroupPage() {
             </div>
           </div>
 
+          {formData.visibility === "public" && (
+            <label className="field-label">How travellers join
+              <select name="joinPolicy" disabled={loading} value={formData.joinPolicy} onChange={handleChange}>
+                <option value="approval">Request approval</option>
+                <option value="direct">Join immediately</option>
+              </select>
+            </label>
+          )}
           <div className="visibility-note"><LockKeyhole size={16} /><span>Public groups can be discovered. Private groups are for invited members.</span></div>
 
           {error && <p className="notice notice-error" role="alert">{error}</p>}

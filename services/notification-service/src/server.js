@@ -1,4 +1,5 @@
 
+import { closeInvitationClient } from "./consumers/invitation.js";
 import dotenv from "dotenv";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
@@ -41,6 +42,7 @@ const cleanup = async () => {
     },
 
     async () => {
+      closeInvitationClient();
       await disconnectDB();
     }
   ];

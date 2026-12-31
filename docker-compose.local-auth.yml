@@ -1,0 +1,6 @@
+﻿services:
+  notification-service:
+    environment:
+      JWT_PUBLIC_KEY_PATH: /app/shared/keys/public.pem
+    volumes:
+      - ./services/user-service/keys/public.pem:/app/shared/keys/public.pem:ro

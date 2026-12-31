@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { scopedGroupPage, useGroupDetails } from "../useGroups.js";
+import InviteLinks from "../components/InviteLinks.jsx";
 import InviteUserForm from "../components/InviteUserForm.jsx";
 import MemberList from "../components/MemberList.jsx";
 
@@ -168,7 +169,10 @@ function GroupDetailsPage({ groupId }) {
             </section>
 
             {permissions.isAdmin && (
-              <InviteUserForm groupId={groupId} full={members.length >= group.maxMembers} />
+              <>
+                <InviteUserForm groupId={groupId} full={members.length >= group.maxMembers} />
+                <InviteLinks groupId={groupId} full={members.length >= group.maxMembers} />
+              </>
             )}
           </>
         )}

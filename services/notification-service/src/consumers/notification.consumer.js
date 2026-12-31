@@ -10,7 +10,7 @@ export const startNotificationConsumer = async () => {
 
   return createConsumer({
     queue: QUEUE,
-    routingKeys: ["user.registered"],
+    routingKeys: ["user.registered", "group.invitation.created"],
     handler: handleNotificationEvent
   });
 };

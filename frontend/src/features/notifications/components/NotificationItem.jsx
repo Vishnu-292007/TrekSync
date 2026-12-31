@@ -2,6 +2,7 @@ import { Check, Circle, LoaderCircle, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useState } from 'react'
+import { useGroups } from '../../groups/useGroups.js'
 import { respondToInvitation } from '../../groups/api/groups.api'
 import { markNotificationRead } from '../api/notifications.api'
 import { notificationKeys } from '../hooks/useNotifications'
@@ -23,7 +24,9 @@ function NotificationItem({ notification, compact = false, marking = false, onMa
   const href = getNotificationHref(notification)
   const invitationId = getInvitationActionId(notification)
   const invitationStatus = String(notification?.data?.status ?? '').toLowerCase()
-  const canRespond = invitationId && (!invitationStatus || invitationStatus === 'pending') && !actionStatus
+  const actionable = Boolean(invitationId && (!invitationStatus || invitationStatus === 'pending') && !actionStatus)
+  const invitations = useGroups('invitations', undefined, actionable)
+  const canRespond = actionable && invitations.data?.some(row => row._id === invitationId)
   const respond = useMutation({
     mutationFn: (status) => respondToInvitation(invitationId, status),
     onSuccess: async (result, status) => {
@@ -46,8 +49,13 @@ function NotificationItem({ notification, compact = false, marking = false, onMa
       if (status === 401) setActionFeedback('Your session expired. Sign in again to respond.')
       else if (status === 403) setActionFeedback('You are not authorized to respond to this invitation.')
       else if (status === 404) setActionFeedback('This invitation is no longer available.')
-      else if (status === 409) setActionFeedback('This invitation has already been handled.')
+      else if (status === 410) setActionFeedback('This invitation has expired.')
+      else if (status === 409) setActionFeedback(error.response.data?.message || 'The invitation could not be accepted.')
       else setActionFeedback('The invitation could not be updated. Please try again.')
+      if ([403, 404, 409, 410].includes(status)) {
+        queryClient.invalidateQueries({ queryKey: notificationKeys.all })
+        queryClient.invalidateQueries({ queryKey: ['groups'] })
+      }
     },
   })
   const content = (

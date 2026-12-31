@@ -1,3 +1,4 @@
+import { reconcileInvitations } from "../consumers/invitation.js";
 import {
   getNotifications,
   getUnreadCount,
@@ -45,6 +46,7 @@ export async function fetchNotifications(req, res, next) {
       filters.type = req.query.type;
     }
 
+    if (!filters.type || filters.type === "group_invitation") await reconcileInvitations(req.userId);
     const result = await getNotifications(req.userId, page, limit, filters);
 
     return res.status(200).json({
@@ -59,6 +61,7 @@ export async function fetchNotifications(req, res, next) {
 
 export async function fetchUnreadCount(req, res, next) {
   try {
+    await reconcileInvitations(req.userId);
     const count = await getUnreadCount(req.userId);
 
     return res.status(200).json({

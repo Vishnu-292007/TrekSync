@@ -40,6 +40,10 @@ const router = createBrowserRouter([
 
           // Group routes
           {
+            path: "/groups/redeem",
+            lazy: lazyPage(() => import("../features/groups/pages/RedeemLinkPage.jsx")),
+          },
+          {
             path: "/groups",
             lazy: lazyPage(() => import("../features/groups/pages/GroupsPage.jsx")),
           },

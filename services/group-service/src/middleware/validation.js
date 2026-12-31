@@ -27,7 +27,8 @@ const validateCreateGroup = (req, res, next) => {
         "name",
         "description",
         "visibility",
-        "maxMembers"
+        "maxMembers",
+        "joinPolicy"
     ];
 
     const fields = Object.keys(groupData);
@@ -68,7 +69,8 @@ const validateUpdateGroup = (req, res, next) => {
         "name",
         "description",
         "visibility",
-        "maxMembers"
+        "maxMembers",
+        "joinPolicy"
     ];
 
     const fields = Object.keys(updateData);

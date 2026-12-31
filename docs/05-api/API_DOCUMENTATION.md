@@ -156,7 +156,7 @@ APISIX serves `/api/groups` and its subpaths through port 9080. The Group Compos
 
 ### 5.2 Authentication
 
-All 16 Group Service business endpoints require a valid
+All 21 Group Service business endpoints require a valid
 JWT access token issued by the User Service.
 
 ```http
@@ -186,9 +186,16 @@ All paths below are relative to `/api/groups`.
 | 11 | PATCH | /:groupId/join-requests/:requestId/respond | Owner or admin | 200 |
 | 12 | GET | /:groupId/join-requests/pending | Owner or admin | 200 |
 | 13 | DELETE | /:groupId/leave | Non-owner group member | 200 |
-| 14 | DELETE | /:groupId/members/:memberId | Owner or admin, subject to role restrictions | 200 |
+| 14 | DELETE | /:groupId/members/:memberId | Owner | 200 |
 | 15 | PATCH | /:groupId/members/:memberId/role | Owner | 200 |
 | 16 | PATCH | /:groupId/ownership | Owner | 200 |
+| 17 | POST | /:groupId/join | Authenticated nonmember of a public direct group | 200 |
+| 18 | POST | /:groupId/invite-links | Owner or admin | 201 |
+| 19 | GET | /:groupId/invite-links | Owner or admin | 200 |
+| 20 | DELETE | /:groupId/invite-links/:linkId | Owner or admin | 200 |
+| 21 | POST | /invite-links/redeem | Authenticated nonmember with token | 200 |
+
+Create a link with an empty body. Only the creation response includes `data.token`, alongside `_id` and `expiresAt`. The active list returns metadata only. Share as `/groups/redeem#<token>` and submit JSON `{"token":"<token>"}` after login. Links last 24 hours. Revocation, expiry or prior use results in 410 on redemption. A full group or duplicate membership returns 409 without consuming the link.
 
 Use the user ObjectId for `memberId`. Member-only group details include the roster with roles. Public discovery returns public summaries with `memberCount`, `isMember` and `hasPendingRequest` for the viewer and omits the roster.
 
@@ -246,6 +253,8 @@ roles and timestamps.
 
 The example omits additional generated fields such as
 timestamps, membership subdocument IDs and version metadata.
+
+Set `joinPolicy` to `approval` (default) or `direct` (public only) at creation. Only owners can explicitly update this field. Private visibility resets the policy to approval.
 
 ### 5.5 Update Group
 
@@ -311,8 +320,8 @@ POST /api/groups/:groupId/join-requests
 
 Omit the body or send `{}`. The requester is taken from the verified token. The pending list returns `requestedBy` with `_id` and a display name.
 
-Direct join requests are supported for public groups.
-Private groups require an invitation.
+Public approval groups accept join requests. Public direct groups use POST /api/groups/:groupId/join.
+Private groups require a personal invitation or a valid link.
 
 **Respond to join request:**
 
@@ -349,7 +358,7 @@ DELETE /api/groups/:groupId/members/:memberId
 
 The owner cannot be removed.
 
-An admin cannot remove another admin.
+Only the owner can remove an admin or ordinary member.
 
 **Update member role:**
 
@@ -393,7 +402,7 @@ group creator.
 | Delete group | Yes | No | No |
 | Send invitations | Yes | Yes | No |
 | Review join requests | Yes | Yes | No |
-| Remove ordinary members | Yes | Yes | No |
+| Remove ordinary members | Yes | No | No |
 | Remove admins | Yes | No | No |
 | Change member roles | Yes | No | No |
 | Transfer ownership | Yes | No | No |
@@ -418,6 +427,9 @@ Invitation statuses:
 - accepted
 - rejected
 - cancelled
+- expired
+
+New email invitations carry `expiresAt` seven days after creation. Expired invitations disappear from pending results and cannot be accepted (410 on pending but expired records). Historical records without this field remain valid. Reinviting creates a new invitation.
 
 Join request statuses:
 
@@ -494,21 +506,25 @@ Internal server details are not exposed to clients.
 
 GET /api/health
 
-This endpoint is separate from the 16 business endpoints
+This endpoint is separate from the 21 business endpoints
 and does not require authentication.
 
 Expected status: 200 OK.
+
+The Group container also exposes `GET /api/ready` internally. This checks
+for a writable MongoDB replica set or router with logical sessions.
+It returns 200 with `{"ready":true}` or 503 with `{"ready":false}`.
+It does not verify message delivery or directory access.
 
 ### 5.14 Pending Integration
 
 The following features are planned but are not yet
 implemented or fully integrated:
 
-- gRPC-based user existence verification.
-- Internal mTLS communication.
-- API Gateway routing and public API versioning.
+- Deployment verification of the existing User gRPC lookup and mutual TLS.
+- Shared-environment gateway rollout after isolated verification.
 - Valkey integration.
-- Event publishing and notification integration.
+- Enable the relay only after verifying delivery in the target environment.
 - Platform-configurable group limits.
 - Standardized application error codes.
 - Full shared-environment integration testing.

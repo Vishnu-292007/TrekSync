@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import api from "../../../lib/axios.js";
 import {
+  createLink, listLinks, revokeLink, joinGroup, redeemLink,
   createGroup,
   deleteGroup,
   getGroupById,
@@ -89,6 +90,22 @@ test("create, invite, request responses, and group management preserve request p
     assert.deepEqual(JSON.parse(calls[4].data), { status: "accepted" });
     assert.deepEqual(JSON.parse(calls[9].data), { role: "admin" });
     assert.deepEqual(JSON.parse(calls[10].data), { newOwnerId: "user-two" });
+  });
+});
+
+test("joining and link management keep redemption credentials out of URLs", async () => {
+  await withMockAdapter(async calls => {
+    await createLink("group");
+    await listLinks("group");
+    await revokeLink("group", "link");
+    await joinGroup("group");
+    await redeemLink("fixture");
+    assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
+      ["post", "/api/groups/group/invite-links"], ["get", "/api/groups/group/invite-links"],
+      ["delete", "/api/groups/group/invite-links/link"], ["post", "/api/groups/group/join"],
+      ["post", "/api/groups/invite-links/redeem"]
+    ]);
+    assert.deepEqual(JSON.parse(calls.at(-1).data), { token: "fixture" });
   });
 });
 

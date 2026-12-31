@@ -1,12 +1,12 @@
 # Group invitation delivery and Notification Service handoff
 
-**Review required before enabling publication.** The Group API commits invitations and records events independently of broker availability. A successful HTTP response confirms the invitation exists. The current Notification Service binds only `user.registered`. No new binding, delivery claim or notification storage change is included here.
+The Group transaction captures invitations independently of broker availability. HTTP 201 confirms persistence. Keep the relay off until the target consumer and delivery are verified.
 
-## Contract for joint review
+## Version 1 contract
 
 | Business event | Topic key and eventType | Recipient | Status |
 | --- | --- | --- | --- |
-| New pending invitation | `group.invitation.created` | Persisted `invitedUser` only | Group outbox and gated relay implemented. Notification owner must approve and bind |
+| New pending invitation | `group.invitation.created` | Persisted `invitedUser` only | Group outbox, gated relay and Notification consumer implemented |
 | Accepted, rejected, cancelled invitation | No binding | Inviter and action state policy pending | Deferred |
 | Join request created or reviewed | No binding | Moderator audience and response policy pending | Deferred |
 | Member joined, removed, role changed or left | No binding | Fan-out and actor suppression pending | Deferred |
@@ -27,15 +27,19 @@ Use the existing durable topic exchange `treksync.events` with persistent JSON, 
 
 Group names may identify a private group. Restrict exchange write permissions and queue, dead-letter and database access to trusted services and operators. Never log payloads or include emails, member lists, profiles, credentials, links or HTML. The envelope source alone cannot authenticate a publisher.
 
-## Notification owner implementation
+## Notification consumption and reconciliation
 
-1. Preserve the welcome handler. Add the exact key above to the durable `notification.events` queue in a separate review. Dispatch on type and validate the complete envelope and fields before touching MongoDB. Reject permanent failures with `retryable: false`. Let transient errors propagate for shared bounded retry and the `treksync.dlx` / `notification.events.dead` path.
-2. Initialize the existing Notification indexes. Upsert by `{ eventId, recipientId: data.recipientId, type: "group_invitation" }`. Use only `$setOnInsert` with title **Group invitation**, message **You’ve been invited to join {groupName}.**, `data: { invitationId, groupId, status: "pending" }`, `isRead: false`, and `readAt: null`. The current partial unique index covers string event IDs with recipientId and type. On 11000, confirm the exact key exists before acknowledging. Preserve the existing read state and status on replay. Ack only after persistence succeeds.
-3. Check delayed and replayed events against the intended recipient's pending invitations before displaying actions. A pending snapshot may already have been accepted, declined, automatically cancelled or deleted. Coordinate how stale actions are reconciled. The authenticated Group response endpoint remains authoritative. Do not accept an event-provided URL or use the actor as the recipient.
-4. Test duplicate delivery, a duplicate after read, concurrent upserts, invalid source/version/IDs, malformed payload, transient database errors, exhausted retries, late events and isolation between two accounts. Confirm only the invitee can list or mark their record read. The owner must not see the record or act on it.
-5. Verify the separate notification UI integration after approval. Commit `e445f71` uses invitation IDs for actions and refreshes the group and notification caches. Feed polling is 45 seconds, unread count polling 30 seconds, with focus and reconnect refresh. A hidden tab pauses polling. No push transport is required.
+The durable `notification.events` queue binds both `user.registered` and `group.invitation.created`. The invitation handler validates the envelope, then calls Group over mTLS before persisting. Permanent validation failures go to `notification.events.dead` through `treksync.dlx`. Transient errors use the shared bounded retry path. Monitor dead letters and replay only after resolving the cause, retaining the same event ID.
+
+Provision Notification's dedicated client certificate and key under `certs/notification-service`. Supply `GROUP_GRPC_ADDRESS`, `GRPC_CA_PATH`, `GRPC_CLIENT_CERT_PATH` and `GRPC_CLIENT_KEY_PATH`. The RPC `CheckInvitationEvents` takes one `recipient_id` and 1 to 100 `event_ids`. Group only returns matching invitation outbox rows for that recipient with the original group name, actor, IDs and current invitation status. Keep outbox history available for reconciliation. Do not purge rows while notifications reference them.
+
+Group suppresses obsolete events before publish. Notification checks again before upserting, matching actor, invitation, group and name. It only inserts a pending notification for the invited account using the unique event, recipient and type key. Replays preserve read state. A resolved invitation never creates a new notification. For existing pending records the feed and unread count recheck Group before returning results and mark terminal records read, preserving earlier read timestamps. Reconciliation happens on read, not as an immediate push. Group unavailability during pending checks returns 503. The Group API always rechecks authorization and expiry at response time.
 
 ## Relay operations
+
+Before every publication attempt, including a reclaimed lease, Group checks that the stored invitation still matches the group, actor and recipient, is pending and has no elapsed expiry timestamp. Missing or obsolete records become terminal `suppressed` rows without a broker send. Lookup errors follow the bounded retry path. The check does not assign expiration dates or change invitation response rules.
+
+An acceptance or deletion can race a send or occur while a message waits in the queue. The event describes creation at `occurredAt`. For the UI, intersect action IDs with the authenticated recipient's current pending list. Suppress actions while that lookup is unavailable. A 409 may mean capacity was reached. Refresh the list before declaring an invitation resolved. Notification reconciles stored records using `CheckInvitationEvents`. Never query another service's database.
 
 The Group transaction writes the invitation and one `groupoutboxes` row using the same session. A unique event ID and unique event type plus invitation ID constrain duplicates. Status and due-time or lease indexes support atomic claims. The worker claims a row with a 60-second lease and a new lock token, and increments the attempt count. It only records `published` after confirmation without a mandatory return. Settlement requires the same processing status and token. Expired leases are reclaimable. A process crash after confirmation may result in redelivery.
 

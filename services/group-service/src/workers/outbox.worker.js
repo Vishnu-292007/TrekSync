@@ -1,12 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { publishEvent } from "../../../../shared/messaging/index.js";
 import GroupOutbox from "../models/outbox.model.js";
+import Invitation from "../models/invitationmodel.js";
 
 const MAX_ATTEMPTS = 10;
 const LOCK_MS = 60_000;
 const POLL_MS = 2_000;
 
-export async function processOutbox({ model = GroupOutbox, publish = publishEvent } = {}) {
+// Recheck on every attempt, including recovery of an expired lease.
+// A later response can still race broker delivery, so consumers must reconcile too.
+async function pendingInvitation(data) {
+    const row = await Invitation.findOne({
+        _id: data.invitationId,
+        groupId: data.groupId,
+        invitedUser: data.recipientId,
+        invitedBy: data.actorId,
+        status: "pending"
+    }).select("_id expiresAt").lean();
+    return Boolean(row && (row.expiresAt == null || row.expiresAt > new Date()));
+}
+
+export async function processOutbox({
+    model = GroupOutbox, publish = publishEvent, isPending = pendingInvitation
+} = {}) {
     const now = new Date();
     const lockToken = randomUUID();
     const expired = { status: "processing", lockedUntil: { $lte: now } };
@@ -32,11 +48,15 @@ export async function processOutbox({ model = GroupOutbox, publish = publishEven
     const filter = { _id: event._id, status: "processing", lockToken };
     let result;
     try {
-        // Resolves only after broker confirmation and no mandatory return.
-        await publish(event.eventType, event.source, event.data, {
-            eventId: event.eventId, version: event.version, occurredAt: event.occurredAt
-        });
-        result = { status: "published", publishedAt: new Date(), lastError: null };
+        if (!await isPending(event.data)) {
+            result = { status: "suppressed", lastError: null };
+        } else {
+            // Resolves only after broker confirmation and no mandatory return.
+            await publish(event.eventType, event.source, event.data, {
+                eventId: event.eventId, version: event.version, occurredAt: event.occurredAt
+            });
+            result = { status: "published", publishedAt: new Date(), lastError: null };
+        }
     } catch {
         const exhausted = event.attempts >= MAX_ATTEMPTS;
         const delay = Math.min(1000 * 2 ** event.attempts, 60_000);

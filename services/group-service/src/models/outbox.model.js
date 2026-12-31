@@ -21,7 +21,7 @@ const schema = new mongoose.Schema({
     version: { type: Number, default: 1, immutable: true },
     occurredAt: { type: Date, required: true, immutable: true },
     data: { type: invitationData, required: true, immutable: true },
-    status: { type: String, enum: ["pending", "processing", "published", "failed"], default: "pending" },
+    status: { type: String, enum: ["pending", "processing", "published", "suppressed", "failed"], default: "pending" },
     attempts: { type: Number, default: 0 },
     nextAttemptAt: { type: Date, default: Date.now },
     lockedUntil: Date,

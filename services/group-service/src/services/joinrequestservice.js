@@ -38,6 +38,10 @@ const sendJoinRequest = async (groupId, userId) => {
                 throw error;
             }
 
+            if (group.joinPolicy === "direct") {
+                throw Object.assign(new Error("This group supports direct joining"), { statusCode: 409 });
+            }
+
             const existingMember = group.members.find(
                 member => member.userId.equals(userId)
             );

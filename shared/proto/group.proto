@@ -3,6 +3,7 @@ syntax = "proto3";
 package group;
 
 service GroupService {
+  rpc CheckInvitationEvents (InvitationEventsRequest) returns (InvitationEventsReply);
   rpc ValidateGroupMembership (
     ValidateGroupMembershipRequest
   ) returns (
@@ -19,4 +20,22 @@ message ValidateGroupMembershipResponse {
   bool group_exists = 1;
   bool is_member = 2;
   string role = 3;
+}
+
+message InvitationEventsRequest {
+  string recipient_id = 1;
+  repeated string event_ids = 2;
+}
+
+message InvitationEventState {
+  string event_id = 1;
+  string status = 2;
+  string group_id = 3;
+  string invitation_id = 4;
+  string actor_id = 5;
+  string group_name = 6;
+}
+
+message InvitationEventsReply {
+  repeated InvitationEventState states = 1;
 }

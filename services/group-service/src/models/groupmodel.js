@@ -39,6 +39,7 @@ const groupSchema = new mongoose.Schema({
         default: "private",
         required: true
     },
+    joinPolicy: { type: String, enum: ["approval", "direct"], default: "approval" },
     maxMembers: {
         type: Number,
         default: 100,

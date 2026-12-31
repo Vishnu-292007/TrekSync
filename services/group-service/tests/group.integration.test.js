@@ -49,6 +49,9 @@ test("Group REST, User mTLS and replica-set persistence", async t => {
     await t.test("all routes require authentication, reject invalid claims and disallow unsafe inputs", async () => {
         const path = "/" + id();
         for (const [method, suffix] of [
+            ["POST", path + "/join"], ["POST", "/invite-links/redeem"],
+            ["GET", path + "/invite-links"], ["POST", path + "/invite-links"],
+            ["DELETE", path + "/invite-links/" + id()],
             ["POST", ""], ["GET", "/my-groups"], ["GET", "/public"], ["GET", "/invitations/pending"],
             ["GET", path], ["PATCH", path], ["DELETE", path], ["POST", path + "/invitations"],
             ["PATCH", "/invitations/" + id() + "/respond"], ["POST", path + "/join-requests"],
@@ -190,7 +193,8 @@ test("Group REST, User mTLS and replica-set persistence", async t => {
         await request(owner, "PATCH", target + "/role", 200, { role: "admin" });
         await request(guest, "DELETE", target, 403);
         await request(owner, "PATCH", target + "/role", 200, { role: "member" });
-        await request(guest, "DELETE", target, 200);
+        await request(guest, "DELETE", target, 403);
+        await request(owner, "DELETE", target, 200);
         const transferred = await request(owner, "PATCH", path + "/ownership", 200, { newOwnerId: guest._id });
         assert.deepEqual(transferred.members.map(m => m.role), ["admin", "owner"]);
         await request(owner, "DELETE", path + "/leave", 200);

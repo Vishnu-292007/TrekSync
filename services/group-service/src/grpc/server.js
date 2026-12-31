@@ -1,3 +1,4 @@
+import { checkInvitationEvents } from "./invitationEvents.js";
 import grpc from "@grpc/grpc-js";
 import protoLoader from "@grpc/proto-loader";
 import fs from "node:fs";
@@ -63,7 +64,8 @@ export async function startGroupGrpcServer() {
     const server = new grpc.Server();
 
     server.addService(groupProto.GroupService.service, {
-        ValidateGroupMembership: validateGroupMembership
+        ValidateGroupMembership: validateGroupMembership,
+        CheckInvitationEvents: checkInvitationEvents
     });
 
     const address = `0.0.0.0:${port}`;

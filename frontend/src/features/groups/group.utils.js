@@ -39,7 +39,12 @@ export function validateGroupInput(formData) {
   if (!Number.isInteger(maxMembers) || maxMembers < minimumMembers || maxMembers > maximumMembers) {
     return { error: `Choose a whole number between ${minimumMembers} and ${maximumMembers} travellers.` };
   }
-  return { value: { name, description, maxMembers, visibility: formData.visibility } };
+  const value = { name, description, maxMembers, visibility: formData.visibility };
+  if (formData.joinPolicy !== undefined && value.visibility === "public") {
+    if (!["approval", "direct"].includes(formData.joinPolicy)) return { error: "Choose how members join." };
+    value.joinPolicy = formData.joinPolicy;
+  }
+  return { value };
 }
 
 export function getGroupPermissions(group, userId) {
@@ -57,14 +62,12 @@ export function getGroupPermissions(group, userId) {
 
 export function getMemberActions(viewerRole, targetRole, targetId, viewerId) {
   const isOwner = viewerRole === "owner";
-  const isAdmin = isOwner || viewerRole === "admin";
   const targetIsOwner = targetRole === "owner";
   const targetIsSelf = String(targetId) === String(viewerId);
   return {
     canChangeRole: isOwner && !targetIsOwner && !targetIsSelf,
     canTransferOwnership: isOwner && !targetIsOwner && !targetIsSelf,
-    canRemove: isAdmin && !targetIsOwner && !targetIsSelf &&
-      (isOwner || targetRole === "member"),
+    canRemove: isOwner && !targetIsOwner && !targetIsSelf,
   };
 }
 

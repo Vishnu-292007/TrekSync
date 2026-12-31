@@ -79,3 +79,20 @@ export async function transferGroupOwnership(groupId, newOwnerId) {
   const response = await api.patch(`/api/groups/${encodeURIComponent(groupId)}/ownership`, { newOwnerId });
   return response.data;
 }
+
+const groupPath = id => "/api/groups/" + encodeURIComponent(id);
+export async function joinGroup(id) {
+  return (await api.post(groupPath(id) + "/join", {})).data;
+}
+export async function listLinks(id, signal) {
+  return (await api.get(groupPath(id) + "/invite-links", { signal })).data;
+}
+export async function createLink(id) {
+  return (await api.post(groupPath(id) + "/invite-links", {})).data;
+}
+export async function revokeLink(id, linkId) {
+  return (await api.delete(groupPath(id) + "/invite-links/" + encodeURIComponent(linkId))).data;
+}
+export async function redeemLink(token) {
+  return (await api.post("/api/groups/invite-links/redeem", { token })).data;
+}

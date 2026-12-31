@@ -1,5 +1,19 @@
 import mongoose from "mongoose";
 
+export async function transactionReady(connection = mongoose.connection) {
+    if (connection.readyState !== 1) return false;
+    try {
+        const hello = await connection.db.admin().command(
+            { hello: 1 }, { timeoutMS: 2500 }
+        );
+        return hello.isWritablePrimary === true &&
+            Boolean(hello.setName || hello.msg === "isdbgrid") &&
+            hello.logicalSessionTimeoutMinutes != null;
+    } catch {
+        return false;
+    }
+}
+
 const connectDB = async () => {
 
     const mongoURI = process.env.MONGO_URI;
@@ -19,6 +33,10 @@ const connectDB = async () => {
             serverSelectionTimeoutMS: 10000
         });
 
+        if (!await transactionReady(connection.connection)) {
+            console.error("Group Service requires a writable MongoDB replica set or sharded cluster with sessions.");
+            throw new Error("MongoDB transactions unavailable");
+        }
         console.log("MongoDB connected successfully");
 
         return connection;

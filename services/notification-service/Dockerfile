@@ -8,6 +8,7 @@ COPY services/notification-service/package.json ./services/notification-service/
 RUN npm ci --workspace=@treksync/notification-service --omit=dev
 
 COPY services/notification-service/src/ ./services/notification-service/src/
+COPY shared/proto/group.proto ./shared/proto/group.proto
 COPY shared/messaging/ ./shared/messaging/
 COPY shared/utils/verifyToken.js ./shared/utils/verifyToken.js
 

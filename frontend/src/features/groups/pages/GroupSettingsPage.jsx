@@ -29,6 +29,7 @@ function GroupSettingsPage({ groupId }) {
     name: group?.name ?? "",
     description: group?.description ?? "",
     visibility: group?.visibility ?? "private",
+    ...(permissions.isOwner && { joinPolicy: group?.joinPolicy ?? "approval" }),
     maxMembers: group?.maxMembers ?? 10,
   };
   const saving = action === "save";
@@ -183,6 +184,15 @@ function GroupSettingsPage({ groupId }) {
                     Private
                   </option>
                 </select>
+
+                {permissions.isOwner && formData.visibility === "public" && (
+                  <label className="field-label">How travellers join
+                    <select name="joinPolicy" disabled={busy} value={formData.joinPolicy ?? "approval"} onChange={handleChange}>
+                      <option value="approval">Request approval</option>
+                      <option value="direct">Join immediately</option>
+                    </select>
+                  </label>
+                )}
 
                 <label
                   className="field-label"

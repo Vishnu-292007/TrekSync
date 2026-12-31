@@ -5,6 +5,7 @@ import app from "./app.js";
 import connectDB from "./config/db.js";
 import { startGroupGrpcServer } from "./grpc/server.js";
 import { closeUserClient } from "./grpc/userClient.js";
+import InviteLink from "./models/inviteLink.js";
 import Invitation from "./models/invitationmodel.js";
 import JoinRequest from "./models/joinrequestmodel.js";
 import Outbox from "./models/outbox.model.js";
@@ -46,7 +47,7 @@ try {
     }
 
     await connectDB();
-    await Promise.all([Invitation.init(), JoinRequest.init(), Outbox.init()]);
+    await Promise.all([InviteLink.init(), Invitation.init(), JoinRequest.init(), Outbox.init()]);
     console.info("MongoDB connection ready");
     grpcServer = await startGroupGrpcServer();
     await new Promise((resolve, reject) => {
