@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import authMiddleware from "../middleware/auth.js";
@@ -6,7 +7,10 @@ import {
   fetchNotifications,
   fetchUnreadCount,
   updateNotificationReadStatus,
-  updateAllReadStatus
+  updateAllReadStatus,
+  deleteNotificationController,
+  clearReadNotificationsController,
+  clearAllNotificationsController
 } from "../controllers/notification.controller.js";
 
 const router = express.Router();
@@ -25,6 +29,21 @@ router.patch(
 router.patch(
   "/api/v1/notifications/read-all",
   updateAllReadStatus
+);
+
+router.delete(
+  "/api/v1/notifications/read",
+  clearReadNotificationsController
+);
+
+router.delete(
+  "/api/v1/notifications",
+  clearAllNotificationsController
+);
+
+router.delete(
+  "/api/v1/notifications/:notificationId",
+  deleteNotificationController
 );
 
 export default router;
