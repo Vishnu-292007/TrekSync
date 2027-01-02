@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Compass,
@@ -6,64 +6,19 @@ import {
 } from "lucide-react";
 
 import DiscoverGroupCard from "../components/DiscoverGroupCard.jsx";
-import { getPublicGroups } from "../api/groups.api.js";
-import { filterPublicGroups, getGroupsFromResponse } from "../group.utils.js";
+import { scopedGroupPage, useGroups } from "../useGroups.js";
+import { filterPublicGroups } from "../group.utils.js";
 import "../groups.css";
 
 function DiscoverPublicGroupsPage() {
-  const [groups, setGroups] = useState([]);
+  const { data: groups = [], loading, error, loaded, reload } = useGroups("public");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState("");
-  const requestInFlight = useRef(false);
-
-  const handleDiscover = useCallback(async (retry = false) => {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-    if (retry) {
-      setLoading(true);
-      setError("");
-      setLoaded(false);
-      setGroups([]);
-    }
-
-    try {
-      const result = await getPublicGroups();
-
-      const groupList = getGroupsFromResponse(result);
-
-      if (!Array.isArray(groupList)) {
-        throw new Error(
-          "Unexpected response from Group Service."
-        );
-      }
-
-      setGroups(groupList);
-      setLoaded(true);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to discover public groups."
-      );
-    } finally {
-      requestInFlight.current = false;
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => { if (active) handleDiscover(); });
-    return () => { active = false; };
-  }, [handleDiscover]);
 
   const filteredGroups = filterPublicGroups(groups, search);
 
   return (
     <div className="groups-app">
-<div className="groups-main">
+      <div className="groups-main">
         <section className="groups-hero">
           <div className="hero-copy">
             <span className="eyebrow">
@@ -100,11 +55,11 @@ function DiscoverPublicGroupsPage() {
             </div>
           </div>
 
-          {loading && <p className="notice" role="status">Loading public groupsâ€¦</p>}
+          {loading && <p className="notice" role="status">Loading public groups…</p>}
 
           {error && (
             <div className="notice notice-error" role="alert">
-              {error} <button className="button button-primary" type="button" onClick={() => handleDiscover(true)} disabled={loading} aria-busy={loading}>Try again</button>
+              {error} <button className="button button-primary" type="button" onClick={reload} disabled={loading} aria-busy={loading}>Try again</button>
             </div>
           )}
 
@@ -156,8 +111,9 @@ function DiscoverPublicGroupsPage() {
           )}
         </section>
       </div>
-</div>
+    </div>
   );
 }
 
-export default DiscoverPublicGroupsPage;
+const DiscoverPublicGroupsPageRoute = scopedGroupPage(DiscoverPublicGroupsPage);
+export default DiscoverPublicGroupsPageRoute;

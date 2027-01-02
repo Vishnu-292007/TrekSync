@@ -1,233 +1,73 @@
-﻿
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
-  ArrowLeft,  LogOut,
+  ArrowLeft,
+  LogOut,
   Save,
   Settings,
   Trash2,
 } from "lucide-react";
 
 import {
-  getGroupById,
   updateGroup,
   deleteGroup,
   leaveGroup,
 } from "../api/groups.api.js";
-import { useAuthStore } from "../../../../../shared/auth/authStore.js";
-import { getGroupPermissions, validateGroupInput } from "../group.utils.js";
+import { validateGroupInput } from "../group.utils.js";
+import { scopedGroupPage, useGroupAction, useGroupDetails } from "../useGroups.js";
 
 import "../groups.css";
 
-function GroupSettingsPage() {
-  const { groupId } = useParams();
+function GroupSettingsPage({ groupId }) {
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
-
-  const [group, setGroup] = useState(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    visibility: "private",
-    maxMembers: 10,
-  });
-
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [action, setAction] = useState("");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const requestInFlight = useRef(false);
-  const savingInFlight = useRef(false);
-  const actionInFlight = useRef(false);
-
-  function extractGroup(result) {
-    const payload =
-      result?.data?.data ?? result?.data ?? result;
-
-    const value = payload?.group ?? payload;
-
-    if (
-      !value ||
-      typeof value !== "object" ||
-      Array.isArray(value) ||
-      !value._id
-    ) {
-      throw new Error("Unexpected Group Service response.");
-    }
-
-    return value;
-  }
-
-  function populateForm(value) {
-    setFormData({
-      name: value.name ?? "",
-      description: value.description ?? "",
-      visibility: value.visibility ?? "private",
-      maxMembers: value.maxMembers ?? 10,
-    });
-  }
-
-  function getErrorMessage(err, fallback) {
-    return (
-      err.response?.data?.message ||
-      err.message ||
-      fallback
-    );
-  }
-
-  const handleLoad = useCallback(async (retry = false) => {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-    if (retry) {
-      setLoading(true);
-      setError("");
-      setMessage("");
-      setGroup(null);
-    }
-
-    try {
-      const result = await getGroupById(groupId);
-
-      const value = extractGroup(result);
-
-      setGroup(value);
-      populateForm(value);
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to load group settings.")
-      );
-    } finally {
-      requestInFlight.current = false;
-      setLoading(false);
-    }
-  }, [groupId]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => { if (active) handleLoad(); });
-    return () => { active = false; };
-  }, [handleLoad]);
+  const { data: group, loading, error: loadError, permissions, reload } = useGroupDetails(groupId);
+  const { pending: action, error: actionError, result, submit, reset } = useGroupAction();
+  const [draft, setDraft] = useState(null);
+  const [validationError, setValidationError] = useState("");
+  const formData = draft ?? {
+    name: group?.name ?? "",
+    description: group?.description ?? "",
+    visibility: group?.visibility ?? "private",
+    maxMembers: group?.maxMembers ?? 10,
+  };
+  const saving = action === "save";
+  const busy = loading || Boolean(action);
+  const error = loadError || validationError || actionError;
+  const message = result?.message;
 
   function handleChange(event) {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+    setDraft({ ...formData, [event.target.name]: event.target.value });
+    setValidationError("");
+    if (!busy) reset();
   }
 
-  async function handleUpdate(event) {
+  function handleUpdate(event) {
     event.preventDefault();
-    if (savingInFlight.current) return;
-
-    setError("");
-    setMessage("");
-
-    const validation = validateGroupInput(formData, { editing: true });
-    if (validation.error) {
-      setError(validation.error);
-      return;
+    const validation = validateGroupInput(formData);
+    if (validation.error) return setValidationError(validation.error);
+    if (validation.value.maxMembers < group.members.length) {
+      return setValidationError("Capacity cannot be lower than the current member count.");
     }
+    setValidationError("");
+    submit("save", () => updateGroup(groupId, validation.value), () => setDraft(null));
+  }
 
-    const { name, description, maxMembers } = validation.value;
-    if (maxMembers < (group.members?.length ?? 0)) {
-      setError(
-        "Maximum members cannot be lower than the current member count."
-      );
-      return;
-    }
-
-    savingInFlight.current = true;
-    setSaving(true);
-
-    try {
-      const result = await updateGroup(groupId, {
-          name,
-          description,
-          visibility: formData.visibility,
-          maxMembers,
-        });
-
-      const updatedGroup = extractGroup(result);
-
-      setGroup(updatedGroup);
-      populateForm(updatedGroup);
-
-      setMessage("Group settings updated successfully.");
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to update group.")
-      );
-    } finally {
-      savingInFlight.current = false;
-      setSaving(false);
+  function handleLeave() {
+    if (window.confirm("Leave this group?")) {
+      submit("leave", () => leaveGroup(groupId), () => navigate("/groups", { replace: true }));
     }
   }
 
-  async function handleLeave() {
-    if (actionInFlight.current) return;
-    const confirmed = window.confirm(
-      "Are you sure you want to leave this group?"
-    );
-
-    if (!confirmed) return;
-
-    actionInFlight.current = true;
-    setAction("leave");
-    setError("");
-    setMessage("");
-
-    try {
-      await leaveGroup(groupId);
-
-      navigate("/groups", { replace: true });
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to leave group.")
-      );
-    } finally {
-      actionInFlight.current = false;
-      setAction("");
+  function handleDelete() {
+    if (window.confirm(`Permanently delete "${group.name}"? This cannot be undone.`)) {
+      submit("delete", () => deleteGroup(groupId), () => navigate("/groups", { replace: true }));
     }
   }
-
-  async function handleDelete() {
-    if (actionInFlight.current) return;
-    const confirmed = window.confirm(
-      `Permanently delete "${group.name}"? This cannot be undone.`
-    );
-
-    if (!confirmed) return;
-
-    actionInFlight.current = true;
-    setAction("delete");
-    setError("");
-    setMessage("");
-
-    try {
-      await deleteGroup(groupId);
-
-      navigate("/groups", { replace: true });
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to delete group.")
-      );
-    } finally {
-      actionInFlight.current = false;
-      setAction("");
-    }
-  }
-
-  const busy = loading || saving || Boolean(action);
-  const userId = user?._id ?? user?.id ?? user?.userId;
-  const permissions = getGroupPermissions(group, userId);
 
   return (
     <div className="groups-app">
-<div className="detail-main">
+      <div className="detail-main">
         <div className="detail-kicker">
           <Link to={`/groups/${groupId}`}>
             <ArrowLeft size={14} />
@@ -253,7 +93,7 @@ function GroupSettingsPage() {
             <Settings size={25} />
           </div>
 
-          {loading && <p className="notice" role="status">Loading group settingsâ€¦</p>}
+          {loading && <p className="notice" role="status">Loading group settings…</p>}
 
           {error && (
             <p className="notice notice-error" role="alert">
@@ -261,7 +101,7 @@ function GroupSettingsPage() {
             </p>
           )}
 
-          {!group && !loading && <button type="button" className="button button-primary" onClick={() => handleLoad(true)} disabled={loading} aria-busy={loading}>Try again</button>}
+          {!group && !loading && <button type="button" className="button button-primary" onClick={reload} disabled={loading} aria-busy={loading}>Try again</button>}
 
           {message && (
             <p className="notice" role="status">
@@ -296,6 +136,7 @@ function GroupSettingsPage() {
 
                 <input
                   id="settings-name"
+                  disabled={busy}
                   name="name"
                   type="text"
                   value={formData.name}
@@ -313,6 +154,7 @@ function GroupSettingsPage() {
 
                 <textarea
                   id="settings-description"
+                  disabled={busy}
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
@@ -329,6 +171,7 @@ function GroupSettingsPage() {
 
                 <select
                   id="settings-visibility"
+                  disabled={busy}
                   name="visibility"
                   value={formData.visibility}
                   onChange={handleChange}
@@ -350,9 +193,10 @@ function GroupSettingsPage() {
 
                 <input
                   id="settings-capacity"
+                  disabled={busy}
                   name="maxMembers"
                   type="number"
-                  min={2}
+                  min={Math.max(2, group.members.length)}
                   max={100}
                   step={1}
                   value={formData.maxMembers}
@@ -382,7 +226,7 @@ function GroupSettingsPage() {
               </form> : <p className="notice" role="status">Only group admins and the owner can update group information.</p>}
             </section>
 
-            {!permissions.isOwner && <section className="members-panel">
+            {permissions.isMember && !permissions.isOwner && <section className="members-panel">
               <div className="section-heading">
                 <div>
                   <span className="eyebrow">
@@ -448,8 +292,9 @@ function GroupSettingsPage() {
           </>
         )}
       </div>
-</div>
+    </div>
   );
 }
 
-export default GroupSettingsPage;
+const GroupSettingsPageRoute = scopedGroupPage(GroupSettingsPage);
+export default GroupSettingsPageRoute;

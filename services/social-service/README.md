@@ -1,50 +1,313 @@
+
 # TrekSync Social Service
 
-Social Service stores messages and image metadata in MongoDB. It verifies the caller's JWT and checks current group membership with Group Service over mTLS gRPC. The [project API contract](../../docs/05-api/API_DOCUMENTATION.md#71-messaging-apis) describes the HTTP routes. Socket.IO delivers message events. Local image storage uses Floci S3.
+Social Service stores group messages and image metadata in MongoDB. It verifies JWT authentication and current group membership through mTLS gRPC.
 
-Run the commands below from the repository root. Choose one setup at a time because the Compose stacks share host ports 7000 and 27017.
+The [project API contract](../../docs/05-api/API_DOCUMENTATION.md#71-messaging-apis) describes the HTTP routes. Socket.IO delivers real-time message events. Local image storage uses Floci S3.
 
-## Group chat in the unified frontend
+## Architecture
 
-1. Start the User, Group and Social services and the existing gateway with `docker compose -f infrastructure/apisix/compose.yaml up -d`. APISIX needs to reach Social Service on host port 7000. Use `npm run dev:web` from the repository root.
-2. In two separate browser profiles, sign in as different members of one group. Open **Group Details → Group chat**. The protected route is `/groups/:groupId/chat`. Check both sender names, profile photos or initial avatars and local timestamps. Enter sends a message and Shift+Enter inserts a line break.
-3. Send messages in both directions and delete a message as its author. Load older messages after 30 entries. Disconnect one browser, send a message from the other, reconnect and check for a single copy. A third account outside the group must be denied. Removing a member prevents subsequent delivery and the next delivery check clears their chat.
-4. Both Compose stacks start Floci automatically. Try a JPEG, PNG or WebP, with or without a caption, and verify the other member can preview and download it. If storage becomes unavailable, remove the attachment to send the draft as text.
+| Component | Responsibility |
+| --- | --- |
+| Social Service | Messaging, media management and authorization |
+| MongoDB | Conversations, messages and image metadata |
+| Group Service | Membership verification through mTLS gRPC |
+| Socket.IO | Real-time message events |
+| Floci | Local S3-compatible object storage |
+| APISIX | Central API gateway |
 
-The gateway strips `/api/v1/social` from authenticated HTTP requests and maps `/social/socket.io/` to `/socket.io/` for polling and WebSocket upgrades. Forward both paths in production. The client joins with `group:join` before loading history and refreshes after reconnecting. The service checks membership for each recipient before emitting `message:new` or `message:deleted`. Keep access tokens in the Socket.IO authentication payload and the HTTP authorization header.
+Run all commands from the repository root.
 
-For an image message, reserve, PUT and complete the upload, then POST `{ "mediaId": "...", "content": "Optional caption" }` to the existing messages endpoint. The image must be ready, uploaded by the authenticated sender and belong to the same group. Message deletion and group image deletion are independent operations. The standalone signed PUT is the only storage request made directly from the browser. Thumbnails and downloads require a fresh authorization check through the gateway.
+Choose one Social Service setup at a time to avoid conflicting host ports.
 
 ## Run with the team stack
 
-Use the [root Compose file](../../docker-compose.yml) for communication with Group Service. Social Service starts by default. The team stack needs its usual service environment files, MongoDB credentials, external keyfile volume and initialized replica set.
+Use the [root Compose file](../../docker-compose.yml).
 
-1. Create `services/social-service/.env` from [`.env.example`](.env.example) if you don't already have one. Keep this file private.
-2. Set `MONGODB_URI` to your authenticated connection string for database `treksync_social` on `mongodb:27017`. Replace the example credentials and use the authentication database assigned to the service account. The replica set is `rs0`. Inside the container, `127.0.0.1` refers to Social Service itself.
-3. Place the trusted CA in `certs/ca/ca.crt` and the Social Service client certificate and private key in `certs/social-service/client.crt` and `certs/social-service/client.key`. Docker mounts these files read-only. Keep all private keys out of Git.
-4. Confirm that Group Service serves `ValidateGroupMembership` on port 50052, trusts the client certificate and has a server certificate valid for `group-service`. The two services use [the shared group contract](../../shared/proto/group.proto).
-5. The root stack mounts `certs/group-service/server.crt` and `server.key` alongside the existing `ca.crt`, `client.crt` and `client.key` in that directory. Keep the CA consistent across services.
+### Prerequisites
+
+1. Configure the root and service environment files.
+2. Ensure MongoDB credentials, the external keyfile volume and the initialized replica set rs0 are available.
+3. Create services/social-service/.env from .env.example if it does not already exist.
+4. Configure MONGODB_URI for the authenticated treksync_social database on mongodb:27017.
+5. Place the trusted CA in certs/ca/ca.crt.
+6. Place the Social Service client certificate and private key in certs/social-service/client.crt and certs/social-service/client.key.
+7. Ensure Group Service has its server certificate and key, trusts the CA and serves ValidateGroupMembership on port 50052.
+
+The Group Service server certificate must be valid for group-service.
+
+Both services use the [shared group contract](../../shared/proto/group.proto).
+
+Keep credentials and private keys out of Git.
+
+### Start the complete stack
 
 ```sh
 docker compose up -d --build
-docker compose ps social-service floci
+docker compose ps
 docker compose logs social-service
 ```
 
-To run just Social Service and its declared dependencies, use `docker compose up -d --build social-service`. To stop only Social Service, run `docker compose stop social-service`.
+Social Service waits for Floci to become healthy and automatically initializes the media bucket before starting its HTTP server.
 
-## Docker media storage
+Start only Social Service and its dependencies:
 
-The team stack reuses the [standalone Floci definition](compose.yaml). Social Service waits for the Floci health check, creates the private bucket if missing and applies the upload CORS and pending-object expiration rules before listening. A failed setup is visible in the Social Service logs. Only use a dedicated development bucket.
+```sh
+docker compose up -d --build social-service
+```
 
-* The service reads and writes through `http://floci:4566`. Upload URLs are signed separately for `http://127.0.0.1:4566` on the Docker host. Run the browser on that machine. The emulator uses shared test credentials and is for local development only.
-* Stop native Floci first or set `FLOCI_PORT` in the shell before starting Compose to publish a different local port. The root stack also reads this setting from the root `.env`. Compose sets both endpoints automatically.
-* Set `CLIENT_URL` to the exact browser origin, default `http://localhost:5173`. The default bucket is `treksync-media` and the size limit is 10 MiB. For the team stack set `CLIENT_URL`, `FLOCI_BUCKET` and `MEDIA_MAX_BYTES` in `services/social-service/.env`. Recreate Social Service after changing them.
-* The project-specific `floci_data` volume survives container recreation and ordinary `docker compose down`. Native Floci data and the two Compose projects use separate storage. Keep volumes when stopping the stack.
+Stop only Social Service:
+
+```sh
+docker compose stop social-service
+```
+
+## Docker-based Floci storage
+
+Root Compose reuses the Floci definition in [compose.yaml](compose.yaml).
+
+| Setting | Value |
+| --- | --- |
+| Image | floci/floci:2.7.0 |
+| Container | treksync-floci |
+| Internal endpoint | http://floci:4566 |
+| Default host endpoint | http://127.0.0.1:4566 |
+| Default bucket | treksync-media |
+| Persistent volume | treksync_floci_data |
+| S3 authentication | Enabled |
+| Storage mode | Persistent |
+
+FLOCI_ENDPOINT handles internal S3 operations.
+
+FLOCI_PUBLIC_ENDPOINT generates browser-accessible signed upload URLs.
+
+Root Compose configures both endpoints automatically. Set FLOCI_PORT in the root .env to change the published host port.
+
+The browser uploads directly to Floci using a signed PUT URL. Social Service performs storage operations through the internal Docker network.
+
+Never rewrite a signed URL hostname because the host is part of its signature.
+
+The emulator is exposed only on the host loopback interface. Run the uploading browser on the Docker host.
+
+Internal endpoints are restricted to loopback addresses or http://floci:4566. Public endpoints must use localhost or 127.0.0.1.
+
+The root named volume survives container recreation and ordinary docker compose down.
+
+Do not use docker compose down -v unless intentionally deleting stored data.
+
+Native Floci and the standalone Compose project use separate storage.
+
+Floci uses shared test credentials and is intended only for local development. Production Amazon S3 requires a separate secure configuration.
+
+## Bucket initialization
+
+The Docker startup command automatically runs scripts/setupFloci.js before starting Social Service.
+
+The setup script:
+
+- Creates the private media bucket if missing.
+- Checks that anonymous listing is denied.
+- Configures upload CORS for CLIENT_URL.
+- Configures expiration of unclaimed pending/ objects after one day.
+
+A setup failure is visible in the Social Service logs.
+
+Use a dedicated development bucket because setup replaces its CORS and lifecycle rules.
+
+For native development, initialize the bucket manually:
+
+```sh
+npm run floci:setup --workspace=@treksync/social-service
+```
+
+The setup script and Social Service must use the same bucket.
+
+## Group chat in the unified frontend
+
+Start the root Docker stack and frontend:
+
+```sh
+docker compose up -d --build
+npm run dev:web
+```
+
+Open http://localhost:5173.
+
+### End-to-end verification
+
+1. Sign in as two different members of the same group using separate browser profiles.
+2. Open Group Details > Group chat.
+3. Verify sender names, avatars and local timestamps.
+4. Send messages in both directions.
+5. Verify Enter sends a message and Shift+Enter inserts a line break.
+6. Delete a message as its author.
+7. Load older messages after 30 entries.
+8. Disconnect one browser, send a message from the other and reconnect. Verify that messages are not duplicated.
+9. Upload a JPEG, PNG or WebP image with or without a caption.
+10. Verify that the other member can preview and download the image.
+11. Verify that a third account outside the group is denied.
+12. Remove a member and verify that subsequent message delivery and access are revoked.
+
+If storage becomes unavailable, remove the attachment to send the draft as text.
+
+The protected frontend route is /groups/:groupId/chat.
+
+The client joins using group:join before loading history and refreshes after reconnecting.
+
+The service checks membership for recipients before emitting message:new or message:deleted.
+
+Access tokens belong in the Socket.IO authentication payload and HTTP Authorization header.
+
+## Image messages
+
+Reserve, upload and complete the image before posting a message containing:
+
+```json
+{
+  "mediaId": "...",
+  "content": "Optional caption"
+}
+```
+
+The image must be ready, uploaded by the authenticated sender and belong to the same group.
+
+Message deletion and group image deletion are independent operations.
+
+Only the signed PUT upload goes directly from the browser to storage.
+
+Thumbnails and downloads require authorization through Social Service.
+
+## API gateway integration
+
+APISIX is available at http://127.0.0.1:9080.
+
+The frontend uses APISIX rather than individual microservice ports.
+
+| Direct Social Service route | Gateway route |
+| --- | --- |
+| /groups/:groupId/messages | /api/v1/social/groups/:groupId/messages |
+| /messages/:messageId | /api/v1/social/messages/:messageId |
+| /groups/:groupId/media | /api/v1/social/groups/:groupId/media |
+| /groups/:groupId/media/upload-url | /api/v1/social/groups/:groupId/media/upload-url |
+| /groups/:groupId/media/complete | /api/v1/social/groups/:groupId/media/complete |
+| /media/:mediaId | /api/v1/social/media/:mediaId |
+| /socket.io/ | /social/socket.io/ |
+
+APISIX strips /api/v1/social from Social Service requests.
+
+The existing /api/v1/groups, /api/v1/messages and /api/v1/media routes also support the corresponding messaging and media operations configured in APISIX.
+
+The gateway maps /social/socket.io/ to /socket.io/ for polling and WebSocket upgrades.
+
+The internal upstream is social-service:7000.
+
+Relative thumbnail and download URLs must be resolved using the appropriate gateway API prefix.
+
+Signed Floci upload URLs must not be rewritten or routed through APISIX.
+
+Production deployment must forward the HTTP and Socket.IO paths securely.
+
+## Media API workflow
+
+Use the team stack or a native Social Service with reachable MongoDB and Group Service.
+
+Use [media.http](requests/media.http) for direct requests or [media.gateway.http](requests/media.gateway.http) for gateway requests.
+
+Configure TREKSYNC_TOKEN and TREKSYNC_GROUP_ID in the REST Client process environment.
+
+All media API requests require a bearer token.
+
+1. POST /groups/:groupId/media/upload-url with originalName, mimeType and sizeBytes.
+2. PUT the exact file bytes to data.uploadUrl using the matching Content-Type. Do not send the TrekSync Authorization header or multipart encoding.
+3. POST {"mediaId":"..."} to /groups/:groupId/media/complete within 15 minutes of reservation.
+4. GET /groups/:groupId/media to list ready images.
+5. GET /media/:mediaId to retrieve image details.
+6. Retrieve the authorized thumbnail or download URL.
+7. DELETE /media/:mediaId as the uploader with current group membership.
+
+Signed upload URLs expire after five minutes.
+
+JPEG, PNG and WebP are supported up to 10 MiB by default.
+
+The service validates uploaded bytes, generates a WebP thumbnail and publishes separate copies.
+
+Reusing the staging URL cannot change a published file.
+
+Media lists return the newest images first. Use limit (1-100) and nextCursor for pagination.
+
+Current group membership is checked on every media read.
+
+## Messaging API
+
+Use [messages.http](requests/messages.http).
+
+Provide TREKSYNC_TOKEN and TREKSYNC_GROUP_ID.
+
+Use a valid User Service token without the Bearer prefix.
+
+| Method and path | Expected result |
+| --- | --- |
+| POST /groups/:groupId/messages | 201 with saved message |
+| GET /groups/:groupId/messages?limit=20 | 200 with messages and pagination |
+| DELETE /messages/:messageId | 200 with deleted message identifiers |
+
+Example message body:
+
+```json
+{
+  "content": "Hello"
+}
+```
+
+The authenticated token determines the sender.
+
+Only the sender with current group membership can delete a message.
+
+The first history request returns the newest page in chronological order.
+
+When hasMore is true, pass nextCursor as cursor to retrieve older messages.
+
+Cursors must identify a message in the same conversation.
+
+Each group maps to one conversation. Group Service owns membership.
+
+## Environment variables
+
+| Variable | Behavior |
+| --- | --- |
+| PORT | HTTP port, default 7000 |
+| MONGODB_URI | MongoDB connection string |
+| MONGODB_URL | Legacy fallback when MONGODB_URI is empty or unset |
+| GROUP_GRPC_ADDRESS | Group Service gRPC address |
+| GROUP_GRPC_TIMEOUT_MS | Deadline, default 3000 milliseconds |
+| GRPC_CA_PATH | Trusted CA certificate |
+| GRPC_CLIENT_CERT_PATH | Social Service client certificate |
+| GRPC_CLIENT_KEY_PATH | Matching private key |
+| FLOCI_ENDPOINT | Internal storage endpoint |
+| FLOCI_PUBLIC_ENDPOINT | Browser signing endpoint; defaults to FLOCI_ENDPOINT |
+| FLOCI_BUCKET | Private bucket, default treksync-media |
+| MEDIA_MAX_BYTES | Maximum upload size, default 10485760 bytes |
+| CLIENT_URL | Allowed frontend origin, default http://localhost:5173 |
+
+Local certificate paths are relative to services/social-service when running workspace commands.
+
+Root Compose supplies the container paths and Group Service hostname.
+
+Native Node.js requires a reachable gRPC address matching the server certificate.
+
+Root Compose does not publish Group Service gRPC port 50052 to the host.
+
+Set CLIENT_URL to the exact browser origin.
+
+Recreate Social Service after changing its environment configuration.
 
 ## Run standalone
 
-The standalone stack starts Social Service, Floci and an unauthenticated local MongoDB bound to loopback. It supports startup, bucket setup, health checks and HTTP validation. It doesn't start Group Service or mount mTLS keys. Requests that need membership verification return 503 without that dependency.
+The standalone stack starts Social Service, Floci and an unauthenticated local MongoDB bound to loopback.
+
+It supports startup, bucket initialization, health checks and HTTP validation.
+
+It does not start Group Service or mount mTLS keys. Requests requiring membership verification return 503 without that dependency.
 
 ```sh
 docker compose -f services/social-service/compose.yaml up --build --wait
@@ -52,11 +315,19 @@ docker compose -f services/social-service/compose.yaml logs
 docker compose -f services/social-service/compose.yaml down
 ```
 
-Run the last command when finished. It preserves the local database volume.
+The last command preserves the local storage volumes.
+
+Do not run this stack alongside the root stack on conflicting ports.
 
 ## Run with Node.js
 
-Use Node.js 26 and npm workspaces. Copy the example environment file only if the service has no local `.env`. For a local database, use `mongodb://127.0.0.1:27017/treksync_social`.
+Use Node.js 26 and npm workspaces.
+
+Configure the service environment for native development.
+
+For standalone MongoDB, use:
+
+mongodb://127.0.0.1:27017/treksync_social
 
 ```sh
 npm ci --workspace=@treksync/social-service
@@ -64,27 +335,39 @@ docker compose -f services/social-service/compose.yaml up --wait mongodb
 npm run dev --workspace=@treksync/social-service
 ```
 
-Use `npm start --workspace=@treksync/social-service` to run without live reload. Stop the database afterwards with `docker compose -f services/social-service/compose.yaml down`.
+Use the following to run without live reload:
 
-| Variable | Behavior |
-| --- | --- |
-| `PORT` | HTTP port, default 7000 |
-| `MONGODB_URI` | MongoDB connection string. Existing files using `MONGODB_URL` still work if `MONGODB_URI` is empty or unset. |
-| `GROUP_GRPC_ADDRESS` | Root Compose uses `group-service:50052`. For local Node.js, use a reachable host and port matching the server certificate. The root stack does not publish port 50052 to the host. |
-| `GROUP_GRPC_TIMEOUT_MS` | Positive integer deadline in milliseconds, default 3000 |
-| `GRPC_CA_PATH` | Trusted CA certificate for Group Service |
-| `GRPC_CLIENT_CERT_PATH` | Social Service client certificate |
-| `GRPC_CLIENT_KEY_PATH` | Matching client private key |
+```sh
+npm start --workspace=@treksync/social-service
+```
 
-Local certificate paths are relative to `services/social-service` when running via the workspace commands. Root Compose supplies the in-container paths. The gRPC connection opens on the first membership check. On shutdown, the server finishes active HTTP requests, closes the gRPC client and disconnects MongoDB.
+Native development also requires reachable Floci and Group Service for media and membership operations.
 
-## Native Floci without Docker
+Stop the standalone database afterwards:
 
-Run the native Floci executable, Social Service and the uploading browser on the same machine. Both the service and the browser contact the loopback endpoint. This setup uses Floci's built-in test credentials and a dedicated local bucket. Keep it on a trusted development machine. Anyone with local access to Floci can use its test credentials.
+```sh
+docker compose -f services/social-service/compose.yaml down
+```
 
-Copy the Floci settings from [`.env.example`](.env.example) into the service's local `.env`. The defaults are `FLOCI_ENDPOINT=http://127.0.0.1:4566`, `FLOCI_BUCKET=treksync-media`, `MEDIA_MAX_BYTES=10485760` and `CLIENT_URL=http://localhost:5173`. The app restricts storage to loopback and never needs AWS account credentials.
+## Native Floci setup
 
-If Floci is stopped, run the following in PowerShell at the repository root. Adjust the binary path if needed. Keep that terminal open. This uses Floci 2.7.0 with a persistent directory excluded from Git and Docker builds.
+As an alternative to Docker-based Floci, run the native Floci executable on the uploading browser's machine.
+
+Do not run both Floci instances on the same port.
+
+Configure the service .env:
+
+```dotenv
+FLOCI_ENDPOINT=http://127.0.0.1:4566
+FLOCI_PUBLIC_ENDPOINT=http://127.0.0.1:4566
+FLOCI_BUCKET=treksync-media
+MEDIA_MAX_BYTES=10485760
+CLIENT_URL=http://localhost:5173
+```
+
+Run the following in PowerShell from the repository root.
+
+Adjust the executable path if necessary.
 
 ```powershell
 $env:QUARKUS_HTTP_HOST = "127.0.0.1"
@@ -95,42 +378,102 @@ $env:FLOCI_STORAGE_PERSISTENT_PATH = Join-Path $PWD ".floci\data"
 & "$HOME\Downloads\floci-aws-windows-amd64.exe"
 ```
 
-In another terminal, initialize the bucket and run a disposable upload test.
+Keep that terminal open.
+
+In another terminal, initialize the bucket:
 
 ```sh
 npm run floci:setup --workspace=@treksync/social-service
-npm run test:floci --workspace=@treksync/social-service
 ```
 
-Setup creates the bucket if needed, checks anonymous listing is denied, and replaces its CORS and lifecycle rules. It allows PUT from `CLIENT_URL` and expires unclaimed `pending/` objects after a day. The test runs HTTP and gRPC on temporary local ports with temporary JWT keys, in-memory database responses and the actual Group Service membership handler. It checks upload, thumbnail, download, revocation and deletion against Floci and cleans up its files. A running MongoDB or Group Service is unnecessary for this test.
+## Health and readiness
 
-For real group data, start Social Service using the Node.js instructions with a reachable MongoDB and Group Service, including its mTLS files. Run [media.http](requests/media.http) with `TREKSYNC_TOKEN` and `TREKSYNC_GROUP_ID`. All Social Service requests require a bearer token.
+Use [health.http](requests/health.http).
 
-1. Request `POST /groups/:groupId/media/upload-url` with `originalName`, `mimeType` and `sizeBytes`. A signed PUT URL lasts five minutes. JPEG, PNG and WebP are supported up to 10 MiB by default.
-2. PUT the exact file bytes with the matching Content-Type directly to `data.uploadUrl`. Use a plain request without the TrekSync authorization header or multipart encoding.
-3. POST `{ "mediaId": "..." }` to `/groups/:groupId/media/complete` within 15 minutes of reservation. The service checks the uploaded bytes, generates a WebP thumbnail and publishes separate copies. Reusing the staging URL cannot change a published file.
-4. GET `/groups/:groupId/media` lists ready images, newest first. Pass `limit` (1–100) and the previous page's `nextCursor` as `cursor`. GET `/media/:mediaId` returns details. Fetch `thumbnailUrl` or the `downloadUrl` from GET `/media/:mediaId/download-url` relative to Social Service with the bearer token. The service checks membership again on every read. Only the uploader with current membership can DELETE `/media/:mediaId`.
+- Health: http://127.0.0.1:7000/health
+- Readiness: http://127.0.0.1:7000/ready
 
-## Check the API
+Health returns 200 while HTTP is running.
 
-Use [health.http](requests/health.http) or open [health](http://127.0.0.1:7000/health) and [readiness](http://127.0.0.1:7000/ready). Health returns 200 while HTTP is running. Readiness checks MongoDB and returns 503 if disconnected. A successful readiness check does not exercise Group Service.
+Readiness checks MongoDB and returns 503 when disconnected.
 
-For [messages.http](requests/messages.http), provide `TREKSYNC_TOKEN` and `TREKSYNC_GROUP_ID` in the REST Client process environment. Use a User Service token without the `Bearer` prefix and a group where that user is a member. The server verifies RS256 signatures with the shared public key and requires an expiry and a valid `userId`.
+Readiness alone does not verify current Group Service or Floci connectivity.
 
-| Method and path | Expected result |
+## Error handling
+
+| Status | Meaning |
 | --- | --- |
-| `POST /groups/:groupId/messages` | 201 with the saved message. Send a JSON body such as `{"content":"Hello"}`. The token determines the sender. |
-| `GET /groups/:groupId/messages?limit=20` | 200 with `data.messages`, `data.hasMore` and `data.nextCursor`. The limit ranges from 1 to 100 and defaults to 20. |
-| `DELETE /messages/:messageId` | 200 with the deleted message ID, conversation ID and group ID. Only the sender with current membership can delete the message. |
+| 400 | Invalid request |
+| 401 | Missing or invalid authentication |
+| 403 | Access denied |
+| 404 | Resource not found |
+| 503 | Required dependency unavailable |
 
-The first history request returns the newest page in chronological order. When `hasMore` is true, pass `nextCursor` as `cursor` to fetch the previous page. Prepend those older messages to the chat. Cursors must identify a message in the same conversation.
+For messaging or media requests returning 503, check Group Service availability, gRPC configuration, certificates and storage connectivity.
 
-Each group maps to one conversation. Messages store `conversationId` and `senderId`. Group Service owns membership. An invalid request returns 400, missing or invalid authentication returns 401, and denied access returns 403. Missing resources return 404. For 503 on messaging while readiness is healthy, check the gRPC address, certificates and Group Service availability.
-
-## Run tests
+## Regression tests
 
 ```sh
 npm test --workspace=@treksync/social-service
 ```
 
-The suite uses temporary RSA keys, local HTTP and gRPC ports, and mocked database operations. Tests exercise the shared protobuf contract over a loopback test transport. They require no Docker, developer credentials or live services. To verify the deployed mTLS connection, run the message requests against the team stack with a member and a non-member.
+The suite uses temporary RSA keys, local HTTP and gRPC ports and mocked database operations.
+
+It does not require Docker, developer credentials or live services.
+
+Storage tests cover native compatibility, separate endpoints, signed URLs, invalid endpoint rejection and client cleanup.
+
+## Floci integration tests
+
+Start Floci and initialize the bucket before running:
+
+```sh
+npm run test:floci --workspace=@treksync/social-service
+```
+
+Configure the native test endpoint to match the published Floci port.
+
+The tests use temporary JWT keys, in-memory database responses and the actual Group Service membership handler.
+
+They exercise PNG, JPEG and WebP uploads, thumbnails, downloads, membership revocation and deletion.
+
+A running MongoDB or Group Service is unnecessary for these tests.
+
+## Docker storage connectivity
+
+```sh
+docker compose exec social-service node --input-type=module -e "import {getMediaStorage,closeMediaStorage} from './src/config/mediaStorage.js'; import {HeadBucketCommand} from '@aws-sdk/client-s3'; try {const {client,bucket}=getMediaStorage(); await client.send(new HeadBucketCommand({Bucket:bucket})); console.log('Floci bucket accessible from Social Service');} finally {closeMediaStorage();}"
+```
+
+Expected output:
+
+```text
+Floci bucket accessible from Social Service
+```
+
+## Verification status
+
+Before integration with PR #40:
+
+- Social Service regression tests: 42 passed.
+- Floci integration tests: 3 passed.
+- Docker internal bucket access: verified.
+- Docker storage write, read and delete: verified.
+- Container-generated signed upload from Windows host: verified.
+- Authenticated browser media workflow through APISIX: verified.
+- Browser signed upload and CORS: verified.
+- Thumbnail and original image download: verified.
+- Download byte integrity: verified.
+- Temporary object cleanup: verified.
+- Backend non-member membership rejection: verified.
+
+Pending after integration with PR #40:
+
+- Full regression test rerun.
+- Automatic bucket initialization in the merged Docker stack.
+- Group chat end-to-end verification.
+- Message reconnection and membership revocation checks.
+- Authenticated non-member HTTP rejection using a separate browser session.
+- Gateway and WebSocket regression testing.
+
+Previous test results do not establish that the merged implementation passes.

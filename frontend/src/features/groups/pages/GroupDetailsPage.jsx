@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import {
   ArrowLeft,
@@ -12,64 +11,15 @@ import {
   Users,
 } from "lucide-react";
 
-import { useAuthStore } from "../../../../../shared/auth/authStore.js";
-import { getGroupById } from "../api/groups.api.js";
+import { scopedGroupPage, useGroupDetails } from "../useGroups.js";
 import InviteUserForm from "../components/InviteUserForm.jsx";
 import MemberList from "../components/MemberList.jsx";
-import { getGroupFromResponse, getGroupPermissions } from "../group.utils.js";
 
 import "../groups.css";
 
-function GroupDetailsPage() {
-  const { groupId } = useParams();
-  const user = useAuthStore((state) => state.user);
-
-  const [group, setGroup] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const requestInFlight = useRef(false);
-
-  const handleLoad = useCallback(async (retry = false) => {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-
-    if (retry) {
-      setLoading(true);
-      setError("");
-      setGroup(null);
-    }
-
-    try {
-      const result = await getGroupById(groupId);
-      setGroup(getGroupFromResponse(result));
-      setError("");
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Unable to load this group."
-      );
-    } finally {
-      requestInFlight.current = false;
-      setLoading(false);
-    }
-  }, [groupId]);
-
-  useEffect(() => {
-    let active = true;
-
-    Promise.resolve().then(() => {
-      if (active) handleLoad();
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [handleLoad]);
-
-  const members = Array.isArray(group?.members) ? group.members : [];
-  const userId = user?._id ?? user?.id ?? user?.userId;
-  const permissions = getGroupPermissions(group, userId);
+function GroupDetailsPage({ groupId }) {
+  const { data: group, loading, error, reload, permissions } = useGroupDetails(groupId);
+  const members = group?.members ?? [];
   const isPrivate = String(group?.visibility).toLowerCase() === "private";
   const groupPath = `/groups/${encodeURIComponent(groupId)}`;
 
@@ -111,7 +61,7 @@ function GroupDetailsPage() {
               <button
                 className="button button-primary"
                 type="button"
-                onClick={() => handleLoad(true)}
+                onClick={reload}
                 disabled={loading}
                 aria-busy={loading}
               >
@@ -194,7 +144,7 @@ function GroupDetailsPage() {
 
               <Link className="button button-dark" to={`${groupPath}/members`}>
                 <UserCog size={16} aria-hidden="true" />
-                Manage Members
+                {permissions.isAdmin ? "Manage Members" : "View Members"}
               </Link>
 
               <Link className="button button-primary" to={`${groupPath}/settings`}>
@@ -218,7 +168,7 @@ function GroupDetailsPage() {
             </section>
 
             {permissions.isAdmin && (
-              <InviteUserForm groupId={groupId} onSuccess={() => handleLoad()} />
+              <InviteUserForm groupId={groupId} full={members.length >= group.maxMembers} />
             )}
           </>
         )}
@@ -227,4 +177,5 @@ function GroupDetailsPage() {
   );
 }
 
-export default GroupDetailsPage;
+const GroupDetailsPageRoute = scopedGroupPage(GroupDetailsPage);
+export default GroupDetailsPageRoute;

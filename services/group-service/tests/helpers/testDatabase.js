@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 
 const allowedDatabases = [
+    "treksync_group_api_test",
+    "treksync_http_rs_test",
     "treksync_rollback_test",
     "treksync_joinrequest_rollback_test",
     "treksync_cancellation_test"

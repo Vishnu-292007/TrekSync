@@ -1,9 +1,8 @@
-﻿
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import {
-  ArrowLeft,  Crown,
+  ArrowLeft,
+  Crown,
   RefreshCw,
   Shield,
   Trash2,
@@ -12,207 +11,50 @@ import {
 } from "lucide-react";
 
 import {
-  getGroupById,
   removeGroupMember,
   updateGroupMemberRole,
   transferGroupOwnership,
 } from "../api/groups.api.js";
-import { useAuthStore } from "../../../../../shared/auth/authStore.js";
-import { getGroupPermissions, getMemberActions } from "../group.utils.js";
+import { getMemberActions } from "../group.utils.js";
+import { scopedGroupPage, useGroupAction, useGroupDetails } from "../useGroups.js";
 
 import "../groups.css";
 
-function GroupMembersPage() {
-  const { groupId } = useParams();
-  const user = useAuthStore((state) => state.user);
-
-  const [group, setGroup] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [actionId, setActionId] = useState("");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const actionInFlight = useRef(false);
-  const refreshInFlight = useRef(false);
-
-  function getError(err, fallback) {
-    return (
-      err.response?.data?.message ||
-      err.message ||
-      fallback
-    );
-  }
-
-  const fetchGroup = useCallback(async () => {
-    const result = await getGroupById(groupId);
-    const payload = result?.data?.data ?? result?.data ?? result;
-    const value = payload?.group ?? payload;
-    if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray(value.members)) {
-      throw new Error("Unexpected Group Service response.");
-    }
-    setGroup(value);
-  }, [groupId]);
-
-  const handleLoad = useCallback(async (retry = false) => {
-    if (retry) {
-      setLoading(true);
-      setError("");
-      setMessage("");
-      setGroup(null);
-    }
-
-    try {
-      await fetchGroup();
-    } catch (err) {
-      setError(
-        getError(err, "Unable to load members.")
-      );
-    } finally {
-      refreshInFlight.current = false;
-      setLoading(false);
-    }
-  }, [fetchGroup]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => { if (active) handleLoad(); });
-    return () => { active = false; };
-  }, [handleLoad]);
-
-  async function handleRefresh() {
-    setLoading(true);
-    setError("");
-    setMessage("");
-
-    try {
-      await fetchGroup();
-    } catch (err) {
-      setError(
-        getError(err, "Unable to refresh members.")
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleRemove(member) {
-    const memberId = String(member.userId);
-    const confirmed = window.confirm(
-      `Remove member ${memberId} from this group?`
-    );
-
-    if (!confirmed) return;
-    if (actionInFlight.current) return;
-    actionInFlight.current = true;
-
-    setActionId(memberId);
-    setError("");
-    setMessage("");
-
-    try {
-      await removeGroupMember(
-        groupId,
-        memberId
-      );
-
-      await fetchGroup();
-
-      setMessage("Member removed successfully.");
-    } catch (err) {
-      setError(
-        getError(err, "Unable to remove member.")
-      );
-    } finally {
-      actionInFlight.current = false;
-      setActionId("");
-    }
-  }
-
-  async function handleRoleChange(member) {
-    const memberId = String(member.userId);
-
-    const newRole =
-      member.role === "admin" ? "member" : "admin";
-
-    const confirmed = window.confirm(
-      `Change member ${memberId} to ${newRole}?`
-    );
-
-    if (!confirmed) return;
-    if (actionInFlight.current) return;
-    actionInFlight.current = true;
-
-    setActionId(memberId);
-    setError("");
-    setMessage("");
-
-    try {
-      await updateGroupMemberRole(
-        groupId,
-        memberId,
-        newRole
-      );
-
-      await fetchGroup();
-
-      setMessage(
-        `Member role changed to ${newRole}.`
-      );
-    } catch (err) {
-      setError(
-        getError(err, "Unable to change member role.")
-      );
-    } finally {
-      actionInFlight.current = false;
-      setActionId("");
-    }
-  }
-
-  async function handleTransfer(member) {
-    const newOwnerId = String(member.userId);
-
-    const confirmed = window.confirm(
-      `Transfer group ownership to ${newOwnerId}?\n\n` +
-      "You will become an admin. This changes who controls the group."
-    );
-
-    if (!confirmed) return;
-    if (actionInFlight.current) return;
-    actionInFlight.current = true;
-
-    setActionId(newOwnerId);
-    setError("");
-    setMessage("");
-
-    try {
-      await transferGroupOwnership(
-        groupId,
-        newOwnerId
-      );
-
-      await fetchGroup();
-
-      setMessage(
-        "Group ownership transferred successfully."
-      );
-    } catch (err) {
-      setError(
-        getError(err, "Unable to transfer ownership.")
-      );
-    } finally {
-      actionInFlight.current = false;
-      setActionId("");
-    }
-  }
-
+function GroupMembersPage({ groupId, userId }) {
+  const { data: group, loading, error: loadError, permissions, reload } = useGroupDetails(groupId);
+  const { pending: actionId, result, error: actionError, submit, reset } = useGroupAction();
   const members = group?.members ?? [];
-  const userId = user?._id ?? user?.id ?? user?.userId;
-  const permissions = getGroupPermissions(group, userId);
+  const error = loadError || actionError;
+  const message = result?.message;
   const busy = loading || Boolean(actionId);
+
+  function handleRefresh() {
+    reset();
+    reload();
+  }
+
+  function handleRemove({ userId: id, name }) {
+    if (window.confirm(`Remove ${name || id} from this group?`)) {
+      submit(id, () => removeGroupMember(groupId, id));
+    }
+  }
+
+  function handleRoleChange({ userId: id, name, role }) {
+    const nextRole = role === "admin" ? "member" : "admin";
+    if (window.confirm(`Change ${name || id} to ${nextRole}?`)) {
+      submit(id, () => updateGroupMemberRole(groupId, id, nextRole));
+    }
+  }
+
+  function handleTransfer({ userId: id, name }) {
+    if (window.confirm(`Transfer ownership to ${name || id}? You will become an admin.`)) {
+      submit(id, () => transferGroupOwnership(groupId, id));
+    }
+  }
 
   return (
     <div className="groups-app">
-      {/* Header */}
-<div className="detail-main">
+      <div className="detail-main">
         {/* Page Heading */}
         <div className="detail-kicker">
           <Link to={`/groups/${groupId}`}>
@@ -230,18 +72,17 @@ function GroupMembersPage() {
                 YOUR TRAVEL COMMUNITY
               </span>
 
-              <h1>Manage Members</h1>
+              <h1>{permissions.isAdmin ? "Manage Members" : "Group Members"}</h1>
 
               <p>
-                Manage group members, assign roles,
-                and transfer ownership.
+                See who belongs to this group and their roles.
               </p>
             </div>
 
             <Users size={25} />
           </div>
 
-          {loading && <p className="notice" role="status">Loading group membersâ€¦</p>}
+          {loading && <p className="notice" role="status">Loading group members…</p>}
           {!loading && <button type="button" className="button button-dark" onClick={handleRefresh} disabled={busy} aria-busy={loading}><RefreshCw size={16} />Refresh</button>}
 
           {/* Feedback */}
@@ -276,7 +117,7 @@ function GroupMembersPage() {
               </div>
 
               <span className="member-total">
-                {members.length} members
+                {members.length} / {group.maxMembers} members
               </span>
             </div>
 
@@ -329,12 +170,7 @@ function GroupMembersPage() {
                               memberId}
                           </h3>
 
-                          <p>
-                            Role:{" "}
-                            <strong>
-                              {member.role}
-                            </strong>
-                          </p>
+                          <span className="role-badge">{member.role}</span>
                         </div>
                       </div>
 
@@ -401,13 +237,13 @@ function GroupMembersPage() {
               require owner permission. Member removal
               requires owner or admin permission, with
               additional restrictions for admins.
-              The backend validates every action.
             </p>
           </section>
         )}
       </div>
-</div>
+    </div>
   );
 }
 
-export default GroupMembersPage;
+const GroupMembersPageRoute = scopedGroupPage(GroupMembersPage);
+export default GroupMembersPageRoute;

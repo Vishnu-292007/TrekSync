@@ -97,6 +97,21 @@ notificationSchema.index(
   }
 );
 
+notificationSchema.index(
+  {
+    recipientId: 1,
+    type: 1,
+    "data.invitationId": 1
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      type: "group_invitation",
+      "data.invitationId": { $type: "string" }
+    }
+  }
+);
+
 const Notification = mongoose.model(
   "Notification",
   notificationSchema

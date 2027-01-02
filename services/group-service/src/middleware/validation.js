@@ -1,5 +1,14 @@
 import mongoose from "mongoose";
 
+const validateJoinRequest = (req, res, next) => {
+    // The requester always comes from the verified token.
+    if (req.body !== undefined && (!req.body || Array.isArray(req.body) ||
+        typeof req.body !== "object" || Object.keys(req.body).length)) {
+        return next(Object.assign(new Error("Join requests take no fields"), { statusCode: 400 }));
+    }
+    return next();
+};
+
 const validateCreateGroup = (req, res, next) => {
 
     const groupData = req.body;
@@ -269,6 +278,7 @@ const validateTransferOwnership = (req, res, next) => {
 };
 
 export {
+    validateJoinRequest,
     validateCreateGroup,
     validateUpdateGroup,
     validateInviteUser,

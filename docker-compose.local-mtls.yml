@@ -1,0 +1,22 @@
+﻿services:
+  user-service:
+    volumes:
+      - ./certs/local-dev/ca.crt:/app/certs/ca.crt:ro
+
+  group-service:
+    environment:
+      MONGO_URI: ${GROUP_MONGO_URI}
+      JWT_PUBLIC_KEY_PATH: /app/certs/auth/user-public.pem
+      GRPC_CA_PATH: /app/certs/ca-bundle.crt
+      GROUP_GRPC_CA_PATH: /app/certs/group-service-server/ca.crt
+      GROUP_GRPC_SERVER_CERT_PATH: /app/certs/group-service-server/server.crt
+      GROUP_GRPC_SERVER_KEY_PATH: /app/certs/group-service-server/server.key
+      NODE_ENV: development
+
+    volumes:
+      - ./certs/local-dev/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/local-dev/ca-bundle.crt:/app/certs/ca-bundle.crt:ro
+      - ./certs/local-dev/group-client.crt:/app/certs/client.crt:ro
+      - ./certs/local-dev/group-client.key:/app/certs/client.key:ro
+      - ./certs/group-service-server:/app/certs/group-service-server:ro
+      - ./services/user-service/keys/public.pem:/app/certs/auth/user-public.pem:ro

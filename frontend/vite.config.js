@@ -1,36 +1,43 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
 
-  resolve: {
-    dedupe: [
-      "react",
-      "react-dom",
-      "react-router-dom",
-      "axios",
-      "zustand",
-      "lucide-react",
-      "@tanstack/react-query",
-    ],
-  },
+  const proxyTarget =
+    env.VITE_DEV_API_PROXY_TARGET || "http://127.0.0.1:9080";
 
-  server: {
-    proxy: {
-      "/social/socket.io": {
-        target: "http://localhost:9080",
-        ws: true,
-      },
-      "/location/socket.io": {
-        target: "http://localhost:9080",
-        ws: true,
-      },
-      "/api": {
-        target: "http://localhost:9080",
-        changeOrigin: true,
+  return {
+    plugins: [react(), tailwindcss()],
+
+    resolve: {
+      dedupe: [
+        "react",
+        "react-dom",
+        "react-router-dom",
+        "axios",
+        "zustand",
+        "lucide-react",
+        "@tanstack/react-query",
+      ],
+    },
+
+    server: {
+      proxy: {
+        "/social/socket.io": {
+          target: proxyTarget,
+          ws: true,
+        },
+        "/location/socket.io": {
+          target: proxyTarget,
+          ws: true,
+        },
+        "/api": {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
       },
     },
-  },
+  };
 });

@@ -1,215 +1,80 @@
-
-import { useCallback, useEffect, useRef, useState } from "react";
-import {  Check,  Mail,
-  X,
-} from "lucide-react";
-
-import {
-  getPendingInvitations,
-  respondToInvitation,
-} from "../api/groups.api.js";
-import { removeGroupRecord } from "../group.utils.js";
-
+import { Link } from "react-router-dom";
+import { Check, Mail, X } from "lucide-react";
+import { respondToInvitation } from "../api/groups.api.js";
+import { scopedGroupPage, useGroups, useGroupAction } from "../useGroups.js";
 import "../groups.css";
 
 function PendingInvitationsPage() {
-  const [invitations, setInvitations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [processingId, setProcessingId] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const responseInFlight = useRef(false);
-  const requestInFlight = useRef(false);
+  const { data: invitations = [], loading, loaded, error, reload } = useGroups("invitations");
+  const action = useGroupAction();
+  const accepted = action.result?.data?.status === "accepted";
 
-  const loadInvitations = useCallback(async (retry = false) => {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-    if (retry) {
-      setLoading(true);
-      setError("");
-      setMessage("");
-      setLoaded(false);
-    }
-
-    try {
-      const result = await getPendingInvitations();
-
-      const items = result?.data;
-
-      if (!Array.isArray(items)) {
-        throw new Error(
-          "Unexpected invitations response format."
-        );
+  function respond(id, status) {
+    if (status === "rejected" && !window.confirm("Decline this invitation?")) return;
+    action.submit(id, async () => {
+      const response = await respondToInvitation(id, status);
+      if (response?.data?._id !== id || response.data.status !== status) {
+        throw new Error("Could not confirm this response. Refresh your invitations.");
       }
-
-      setInvitations(items);
-      setLoaded(true);
-    } catch (err) {
-      setInvitations([]);
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to load invitations."
-      );
-    } finally {
-      requestInFlight.current = false;
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => { if (active) loadInvitations(); });
-    return () => { active = false; };
-  }, [loadInvitations]);
-
-  async function handleResponse(invitationId, status) {
-    if (processingId || responseInFlight.current) return;
-    responseInFlight.current = true;
-
-    setProcessingId(invitationId);
-    setError("");
-    setMessage("");
-
-    try {
-      const result = await respondToInvitation(
-        invitationId,
-        status
-      );
-
-      setInvitations((previous) => removeGroupRecord(previous, invitationId));
-
-      setMessage(
-        result.message ||
-        `Invitation ${status} successfully.`
-      );
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to respond to invitation."
-      );
-    } finally {
-      responseInFlight.current = false;
-      setProcessingId(null);
-    }
+      return response;
+    });
   }
 
   return (
     <div className="groups-app">
-<div className="groups-main">
+      <div className="groups-main">
+        <div className="detail-kicker"><Link to="/groups">Back to my groups</Link></div>
         <section className="group-section">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">
-                YOUR INVITATIONS
-              </span>
+              <span className="eyebrow">YOUR INVITATIONS</span>
               <h1>Pending Invitations</h1>
-              <p>
-                Review invitations to join travel groups.
-              </p>
+              <p>Review invitations to join travel groups.</p>
             </div>
           </div>
-
-          {loading && <p className="notice" role="status">Loading invitationsâ€¦</p>}
-
-          {error && (
-            <div className="notice notice-error" role="alert">{error} <button className="button button-primary" type="button" onClick={() => loadInvitations(true)} disabled={loading} aria-busy={loading}>Try again</button></div>
+          {loading && <p className="notice" role="status">Loading invitations…</p>}
+          {(error || action.error) && (
+            <div className="notice notice-error" role="alert">
+              {error || action.error}{" "}
+              <button className="button button-primary" type="button" onClick={() => { action.reset(); reload(); }} disabled={loading || Boolean(action.pending)}>Refresh invitations</button>
+            </div>
           )}
-
-          {message && (
+          {action.result && (
             <p className="notice" role="status">
-              {message}
+              {accepted ? "Invitation accepted." : "Invitation declined."}{" "}
+              {accepted && <Link className="button button-primary" to={`/groups/${encodeURIComponent(action.result.data.groupId)}`}>Open group</Link>}
             </p>
           )}
-
-          {loaded && invitations.length === 0 && (
+          {loaded && !invitations.length && (
             <div className="empty-state">
               <Mail size={24} />
               <h3>No pending invitations</h3>
-              <p>
-                You have no group invitations waiting
-                for a response.
-              </p>
+              <p>You have no group invitations waiting for a response.</p>
             </div>
           )}
-
-          {invitations.length > 0 && (
-            <div className="group-grid">
-              {invitations.map((invitation) => (
-                <article
-                  className="group-card"
-                  key={invitation._id}
-                >
-                  <h3>{invitation.groupId?.name || "Group Invitation"}</h3>
-
-                  <p>
-                    <strong>Group:</strong>{" "}
-                    {invitation.groupId?.name || "This group is no longer available"}
-                  </p>
-
-                  {invitation.groupId?.description && <p>{invitation.groupId.description}</p>}
-
-                  <p>
-                    <strong>Status:</strong>{" "}
-                    {invitation.status}
-                  </p>
-
-                  {invitation.createdAt && (
-                    <p>
-                      <strong>Received:</strong>{" "}
-                      {new Date(
-                        invitation.createdAt
-                      ).toLocaleString()}
-                    </p>
-                  )}
-
-                  <div className="form-actions">
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      disabled={
-                        processingId !== null || loading
-                      }
-                      aria-busy={processingId === invitation._id}
-                      onClick={() =>
-                        handleResponse(
-                          invitation._id,
-                          "accepted"
-                        )
-                      }
-                    >
-                      <Check size={16} />
-                      Accept
-                    </button>
-
-                    <button
-                      type="button"
-                      className="button button-dark"
-                      disabled={
-                        processingId !== null || loading
-                      }
-                      aria-busy={processingId === invitation._id}
-                      onClick={() =>
-                        handleResponse(
-                          invitation._id,
-                          "rejected"
-                        )
-                      }
-                    >
-                      <X size={16} />
-                      Reject
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+          <div className="group-grid">
+            {invitations.map(({ _id, groupId: group, createdAt }) => (
+              <article className="group-card" key={_id} aria-busy={action.pending === _id}>
+                <span className="visibility-pill">{group?.visibility || "Unavailable"}</span>
+                <h3>{group?.name || "This group is no longer available"}</h3>
+                {group?.description && <p>{group.description}</p>}
+                {createdAt && <p>Received {new Date(createdAt).toLocaleString()}</p>}
+                <div className="form-actions">
+                  <button className="button button-primary" disabled={Boolean(action.pending) || !group?._id} onClick={() => respond(_id, "accepted")}>
+                    <Check size={16} /> Accept
+                  </button>
+                  <button className="button button-dark" disabled={Boolean(action.pending)} onClick={() => respond(_id, "rejected")}>
+                    <X size={16} /> Decline
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       </div>
-</div>
+    </div>
   );
 }
 
-export default PendingInvitationsPage;
+const PendingInvitationsPageRoute = scopedGroupPage(PendingInvitationsPage);
+export default PendingInvitationsPageRoute;

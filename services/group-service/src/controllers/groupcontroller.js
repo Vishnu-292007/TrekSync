@@ -61,7 +61,7 @@ const getMyGroupsController = async (req, res, next) => {
 
 const discoverPublicGroupsController = async (req, res, next) => {
     try {
-        const groups = await discoverPublicGroups();
+        const groups = await discoverPublicGroups(req.userId);
 
         return res.status(200).json({
             success: true,

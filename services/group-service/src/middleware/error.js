@@ -1,3 +1,13 @@
+const redactSensitiveDetails = (value) => String(value)
+    .replace(/\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|rediss|amqps?|memcached):\/\/[^\s"'`]+/gi, "[REDACTED CONNECTION STRING]")
+    .replace(/\b[\w.+-]+@[\w.-]+\.[a-z]+\b/gi, "[REDACTED EMAIL]")
+    .replace(/\b[a-f0-9]{24}\b/gi, "[REDACTED ID]")
+    .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?-----END [^-]*PRIVATE KEY-----/gi, "[REDACTED PRIVATE KEY]")
+    .replace(/\b(?:Bearer|Basic)\s+[^\s,;]+/gi, "[REDACTED AUTHORIZATION]")
+    .replace(/("(?:password|passwd|pwd|token|secret|authorization|email|phone|name)"\s*:\s*)"(?:[^"\\]|\\.)*"/gi, '$1"[REDACTED]"')
+    .replace(/\b(password|passwd|pwd|token|secret|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/\beyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\b/g, "[REDACTED JWT]");
+
 const errorHandler = (err, req, res, next) => {
 
     if (res.headersSent) {
@@ -45,7 +55,14 @@ const errorHandler = (err, req, res, next) => {
 
     // Prevent exposure of internal server details
     if (statusCode >= 500) {
-        console.error("Internal Server Error:", err.name);
+        if (process.env.NODE_ENV === "development") {
+            console.error("Internal Server Error:", {
+                name: redactSensitiveDetails(err.name || "Error"),
+                message: redactSensitiveDetails(err.message || "Request failed"),
+                code: redactSensitiveDetails(err.code ?? ""),
+                stack: redactSensitiveDetails(err.stack || "")
+            });
+        }
         message = "Internal Server Error";
     }
 
@@ -55,4 +72,5 @@ const errorHandler = (err, req, res, next) => {
     });
 };
 
+export { redactSensitiveDetails };
 export default errorHandler;

@@ -1,24 +1,118 @@
 routes:
+  - id: treksync-users
+    uri: /api/v1/users/*
+    upstream:
+      type: roundrobin
+      nodes:
+        "user-service:3001": 1
+
+  - id: treksync-groups
+    uris:
+      - /api/groups
+      - /api/groups/*
+    upstream:
+      type: roundrobin
+      nodes:
+        "group-service:3002": 1
+
+  - id: treksync-group-health
+    uri: /api/health
+    upstream:
+      type: roundrobin
+      nodes:
+        "group-service:3002": 1
+
+  - id: treksync-trips
+    uris:
+      - /api/v1/trips/*
+      - /api/v1/groups/*
+    priority: 10
+    vars:
+      - ["uri", "~~", "^/api/v1/(trips/[^/]+(/participants(/[^/]+)?|/expenses)?|groups/[^/]+/trips)/?$"]
+    upstream:
+      type: roundrobin
+      nodes:
+        "trip-service:5003": 1
+
+  - id: treksync-expenses
+    uri: /api/v1/expenses/*
+    methods:
+      - GET
+      - PATCH
+      - DELETE
+    upstream:
+      type: roundrobin
+      nodes:
+        "trip-service:5003": 1
+
   - id: treksync-social
     uri: /api/v1/social/*
     plugins:
       proxy-rewrite:
-        regex_uri: ["^/api/v1/social/(.*)", "/$1"]
+        regex_uri:
+          - "^/api/v1/social/(.*)$"
+          - "/$1"
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:7000": 1
+        "social-service:7000": 1
 
-  - id: treksync-group-chat
+  - id: treksync-social-groups
+    uri: /api/v1/groups/*
+    priority: 100
+    vars:
+      - ["uri", "~~", "^/api/v1/groups/[^/]+/(messages|media)(/|$)"]
+    plugins:
+      proxy-rewrite:
+        regex_uri:
+          - "^/api/v1/(.*)$"
+          - "/$1"
+    upstream:
+      type: roundrobin
+      nodes:
+        "social-service:7000": 1
+
+  - id: treksync-social-messages
+    uri: /api/v1/messages/*
+    methods:
+      - DELETE
+    plugins:
+      proxy-rewrite:
+        regex_uri:
+          - "^/api/v1/(.*)$"
+          - "/$1"
+    upstream:
+      type: roundrobin
+      nodes:
+        "social-service:7000": 1
+
+  - id: treksync-social-media
+    uri: /api/v1/media/*
+    methods:
+      - GET
+      - DELETE
+    plugins:
+      proxy-rewrite:
+        regex_uri:
+          - "^/api/v1/(.*)$"
+          - "/$1"
+    upstream:
+      type: roundrobin
+      nodes:
+        "social-service:7000": 1
+
+  - id: treksync-social-socket
     uri: /social/socket.io/*
     enable_websocket: true
     plugins:
       proxy-rewrite:
-        regex_uri: ["^/social/socket.io/(.*)", "/socket.io/$1"]
+        regex_uri:
+          - "^/social/(.*)$"
+          - "/$1"
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:7000": 1
+        "social-service:7000": 1
 
   - id: treksync-live-map
     uri: /location/socket.io/*
@@ -26,14 +120,14 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:5005": 1
+        "location-service:5005": 1
 
   - id: treksync-location-sessions
     uri: /api/v1/location-sessions/*
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:5005": 1
+        "location-service:5005": 1
 
   - id: treksync-trip-locations
     uri: /api/v1/trips/*
@@ -43,39 +137,7 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:5005": 1
-
-  - id: treksync-trips
-    uris:
-      - /api/v1/trips/*
-      - /api/v1/groups/*
-    vars:
-      - ["uri", "~~", "^/api/v1/(trips/[^/]+(/participants(/[^/]+)?)?|groups/[^/]+/trips)/?$"]
-    upstream:
-      type: roundrobin
-      nodes:
-        "host.docker.internal:5003": 1
-
-  - id: treksync-users
-    uri: /api/v1/users/*
-    upstream:
-      type: roundrobin
-      nodes:
-        "host.docker.internal:3001": 1
-
-  - id: treksync-groups
-    uri: /api/groups/*
-    upstream:
-      type: roundrobin
-      nodes:
-        "host.docker.internal:3002": 1
-
-  - id: treksync-groups-root
-    uri: /api/groups
-    upstream:
-      type: roundrobin
-      nodes:
-        "host.docker.internal:3002": 1
+        "location-service:5005": 1
 
   - id: treksync-notifications-list
     uri: /api/v1/notifications
@@ -84,7 +146,7 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:5006": 1
+        "notification-service:5006": 1
 
   - id: treksync-notifications-actions
     uri: /api/v1/notifications/*
@@ -94,6 +156,6 @@ routes:
     upstream:
       type: roundrobin
       nodes:
-        "host.docker.internal:5006": 1
+        "notification-service:5006": 1
 
 #END

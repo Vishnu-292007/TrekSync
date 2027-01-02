@@ -87,7 +87,7 @@ export async function checkUserExists(userId) {
                     return reject(error);
                 }
 
-                resolve(response.exists);
+                resolve(response?.exists);
             }
         );
     });
@@ -141,7 +141,8 @@ export async function getUsersByIds(userIds) {
                 (error, result) => error ? reject(error) : resolve(result)
             );
         });
-        users.push(...(response?.users || []));
+        if (!Array.isArray(response?.users)) throw new Error("Invalid identity list");
+        users.push(...response.users);
     }
     return { users };
 }
