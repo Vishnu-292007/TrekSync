@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 export const notificationTypes = [
@@ -57,6 +58,16 @@ const notificationSchema = new mongoose.Schema(
     readAt: {
       type: Date,
       default: null
+    },
+
+    isDeleted: {
+      type: Boolean,
+      default: false
+    },
+
+    deletedAt: {
+      type: Date,
+      default: null
     }
   },
   {
@@ -68,6 +79,7 @@ const notificationSchema = new mongoose.Schema(
 notificationSchema.index({
   recipientId: 1,
   isRead: 1,
+  isDeleted: 1,
   createdAt: -1
 });
 

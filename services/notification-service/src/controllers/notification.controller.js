@@ -1,9 +1,14 @@
+
 import {
   getNotifications,
   getUnreadCount,
   markAsRead,
-  markAllAsRead
+  markAllAsRead,
+  deleteNotification,
+  clearReadNotifications,
+  clearAllNotifications
 } from "../services/notification.service.js";
+
 import { notificationTypes } from "../models/notification.model.js";
 
 export async function fetchNotifications(req, res, next) {
@@ -25,6 +30,7 @@ export async function fetchNotifications(req, res, next) {
     }
 
     const filters = {};
+
     if (req.query.isRead !== undefined) {
       if (req.query.isRead !== "true" && req.query.isRead !== "false") {
         return res.status(400).json({
@@ -32,6 +38,7 @@ export async function fetchNotifications(req, res, next) {
           message: "isRead must be true or false"
         });
       }
+
       filters.isRead = req.query.isRead === "true";
     }
 
@@ -42,6 +49,7 @@ export async function fetchNotifications(req, res, next) {
           message: "Invalid notification type"
         });
       }
+
       filters.type = req.query.type;
     }
 
@@ -96,6 +104,57 @@ export async function updateAllReadStatus(req, res, next) {
       success: true,
       message: "All notifications marked as read",
       data: result
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteNotificationController(req, res, next) {
+  try {
+    const result = await deleteNotification(
+      req.userId,
+      req.params.notificationId
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Notification deleted successfully",
+      data: {
+        notificationId: result.notificationId
+      }
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function clearReadNotificationsController(req, res, next) {
+  try {
+    const result = await clearReadNotifications(req.userId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Notifications cleared successfully",
+      data: {
+        deletedCount: result.deletedCount
+      }
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function clearAllNotificationsController(req, res, next) {
+  try {
+    const result = await clearAllNotifications(req.userId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Notifications cleared successfully",
+      data: {
+        deletedCount: result.deletedCount
+      }
     });
   } catch (error) {
     return next(error);

@@ -5,7 +5,7 @@ import { createConsumer } from "../../../../shared/messaging/index.js";
 
 const QUEUE = "notification.events";
 
-const handleEvent = async (event) => {
+export const handleEvent = async (event) => {
   if (
     !event ||
     typeof event.eventId !== "string" ||

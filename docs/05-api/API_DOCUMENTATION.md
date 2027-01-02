@@ -653,9 +653,73 @@ The service must enforce sharing duration, group membership and user privacy per
 
 ## 9. Notification Service
 
-**Responsibility:** Notification delivery and event processing.
+**Responsibility:** Notification delivery, event processing and notification management.
 
-The Notification Service primarily consumes events from RabbitMQ.
+The Notification Service primarily consumes events from RabbitMQ and provides authenticated APIs for users to manage their notifications.
+
+### 9.1 Notification APIs
+
+All endpoints require authentication. Users can access and manage only their own notifications.
+
+| Method | Endpoint | Description |
+| ------ | -------- | ----------- |
+| GET | `/api/v1/notifications` | Retrieve notifications with pagination and optional filters |
+| GET | `/api/v1/notifications/unread-count` | Retrieve unread notification count |
+| PATCH | `/api/v1/notifications/:notificationId/read` | Mark an individual notification as read |
+| PATCH | `/api/v1/notifications/read-all` | Mark all notifications as read |
+| DELETE | `/api/v1/notifications/:notificationId` | Delete an individual notification |
+| DELETE | `/api/v1/notifications/read` | Clear all read notifications |
+| DELETE | `/api/v1/notifications` | Clear all notifications |
+
+### 9.2 Delete Notification Responses
+
+**Delete an individual notification**
+
+`DELETE /api/v1/notifications/:notificationId`
+
+Success response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "message": "Notification deleted successfully",
+  "data": {
+    "notificationId": "<notificationId>"
+  }
+}
+```
+
+**Clear all read notifications**
+
+`DELETE /api/v1/notifications/read`
+
+**Clear all notifications**
+
+`DELETE /api/v1/notifications`
+
+Success response (`200 OK`) for both bulk operations:
+
+```json
+{
+  "success": true,
+  "message": "Notifications cleared successfully",
+  "data": {
+    "deletedCount": 5
+  }
+}
+```
+
+The `deletedCount` is zero when no matching active notifications exist.
+
+### 9.3 Notification Deletion Rules
+
+- Users can delete only notifications belonging to their account.
+- Individual deletion returns `404 Not Found` if the notification does not exist, is already deleted or belongs to another user.
+- Notifications are soft-deleted using deletion status and timestamp fields.
+- Deleted notifications are excluded from notification listings, pagination totals and unread counts.
+- Soft-deleted notification records are retained to prevent duplicate or delayed events from recreating previously deleted notifications.
+- Deleting a notification does not modify the original group invitation or other business records.
+- Existing invitation status synchronization must remain unaffected.
 
 Notification delivery may use:
 
@@ -663,7 +727,7 @@ Notification delivery may use:
 - Web push notifications.
 - Other supported notification channels.
 
-The service should maintain notification status where required, including read and unread states.
+The service maintains notification read, unread and deletion status.
 
 ## 10. Admin Portal APIs
 
